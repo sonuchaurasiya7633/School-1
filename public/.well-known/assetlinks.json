@@ -3,9 +3,9 @@
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
-      "package_name": "online.successpointschool.twa",
+      "package_name": "online.successpointschool.www.twa",
       "sha256_cert_fingerprints": [
-        "REPLACE_WITH_YOUR_PLAY_CONSOLE_APP_SIGNING_SHA256_FINGERPRINT"
+        "E5:0A:76:54:07:F0:71:9C:C9:07:B3:46:34:7E:15:85:60:23:99:46:6C:A6:61:8B:1A:B3:F3:67:46:0E:8B:0C"
       ]
     }
   }
