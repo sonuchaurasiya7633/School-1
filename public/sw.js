@@ -1,5 +1,5 @@
-/* Success Point School — Teacher & Student Portal Service Worker */
-const SW_VERSION = 'v1';
+/* Success Point School — Official Website, Teacher & Student Portal Service Worker */
+const SW_VERSION = 'v2';
 const STATIC_CACHE = `sps-pwa-static-${SW_VERSION}`;
 const ASSET_CACHE = `sps-pwa-assets-${SW_VERSION}`;
 
@@ -58,15 +58,6 @@ self.addEventListener('message', (event) => {
   }
 });
 
-function isPortalNavigationPath(pathname) {
-  return (
-    pathname.startsWith('/teacher') ||
-    pathname.startsWith('/student') ||
-    pathname === '/login' ||
-    pathname === '/offline'
-  );
-}
-
 self.addEventListener('fetch', (event) => {
   const { request } = event;
 
@@ -124,8 +115,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. Portal Page Navigations (/teacher/*, /student/*, /login) -> Network-First with Offline Fallback
-  if (request.mode === 'navigate' && isPortalNavigationPath(url.pathname)) {
+  // 3. All Public Website, Student & Teacher Page Navigations -> Network-First with Offline Fallback
+  if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request).catch(async () => {
         const offlinePage = await caches.match('/offline');

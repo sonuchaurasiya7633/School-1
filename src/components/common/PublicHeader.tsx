@@ -32,6 +32,7 @@ import {
   Globe,
 } from 'lucide-react';
 import { usePublicThemeLanguage } from '@/context/PublicThemeLanguageContext';
+import { InstallAppButton } from '@/components/pwa/InstallAppButton';
 
 interface PublicHeaderProps {
   activePage?: string;
@@ -201,6 +202,9 @@ export default function PublicHeader({ activePage }: PublicHeaderProps) {
                 </button>
               </div>
 
+              {/* Install School App Button */}
+              <InstallAppButton variant="public-header" />
+
               {/* Dark / Light Mode Toggle Button */}
               <button
                 onClick={toggleTheme}
@@ -361,6 +365,7 @@ export default function PublicHeader({ activePage }: PublicHeaderProps) {
                     </div>
                     <ArrowRight className="w-4 h-4 text-[#E8B4A8]" />
                   </Link>
+                  <InstallAppButton variant="public-drawer" onAction={() => setMobileNavOpen(false)} />
                 </div>
 
                 {/* 2. MAIN INSTITUTIONAL NAVIGATION LINKS */}

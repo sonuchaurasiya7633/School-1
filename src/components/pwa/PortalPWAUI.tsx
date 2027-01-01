@@ -38,10 +38,13 @@ export const PortalPWAUI: React.FC = () => {
   const [bannerDismissed, setBannerDismissed] = useState(true);
   const [installing, setInstalling] = useState(false);
 
-  const dismissKey = portal ? `sps_pwa_banner_v2_dismissed_${portal}` : 'sps_pwa_banner_v2_dismissed';
+  const dismissKey = portal ? `sps_pwa_banner_v3_dismissed_${portal}` : 'sps_pwa_banner_v3_dismissed';
 
   useEffect(() => {
-    if (typeof window === 'undefined' || !portal) return;
+    if (typeof window === 'undefined' || !portal) {
+      setReadyToShowBanner(false);
+      return;
+    }
 
     let dismissed = false;
     try {
@@ -55,6 +58,7 @@ export const PortalPWAUI: React.FC = () => {
     } catch {}
 
     setBannerDismissed(dismissed);
+    setReadyToShowBanner(false);
 
     if (!dismissed) {
       const timer = setTimeout(() => {
@@ -67,10 +71,20 @@ export const PortalPWAUI: React.FC = () => {
   if (!portal) return null;
 
   const isTeacher = portal === 'teacher';
-  const appTitle = isTeacher ? 'SPS Teacher App' : 'SPS Student App';
+  const isSchool = portal === 'school';
+
+  const appTitle = isTeacher
+    ? 'SPS Teacher App'
+    : isSchool
+    ? 'Success Point School App'
+    : 'SPS Student App';
+
   const appSubtitle = isTeacher
     ? 'Install on your device for 1-tap attendance, homework & marks'
+    : isSchool
+    ? 'Install our official app for Student & Teacher portals on your Home Screen'
     : 'Install on your phone for instant homework, lectures & results';
+
   const appIcon = isTeacher
     ? '/icons/teacher/icon-192x192.png'
     : '/icons/student/icon-192x192.png';
@@ -94,8 +108,12 @@ export const PortalPWAUI: React.FC = () => {
     }
   };
 
-  // Always show install popup on 1st visit if not already running as installed standalone app
   const showInstallBanner = !isInstalled && !bannerDismissed && readyToShowBanner;
+
+  // On public pages, leave space for floating WhatsApp/Call buttons on bottom-right by placing bottom-left on desktop
+  const bannerPositionClass = isSchool
+    ? 'fixed bottom-4 left-3 right-20 md:right-auto md:left-5 md:bottom-5 z-[60] max-w-sm md:w-[400px]'
+    : 'fixed bottom-20 md:bottom-5 right-3 left-3 md:left-auto md:right-5 z-[60] max-w-sm md:w-[400px] mx-auto md:mx-0';
 
   return (
     <>
@@ -139,7 +157,7 @@ export const PortalPWAUI: React.FC = () => {
               <div className="min-w-0">
                 <p className="text-xs font-extrabold text-white truncate">App Update Ready</p>
                 <p className="text-[11px] text-slate-400 truncate">
-                  Tap reload for the latest {isTeacher ? 'Teacher' : 'Student'} features
+                  Tap reload for the latest {isTeacher ? 'Teacher' : isSchool ? 'School' : 'Student'} features
                 </p>
               </div>
             </div>
@@ -156,15 +174,15 @@ export const PortalPWAUI: React.FC = () => {
 
       {/* 3. First-Visit Floating Install App Popup Banner */}
       {showInstallBanner && (
-        <div className="fixed bottom-20 md:bottom-5 right-3 left-3 md:left-auto md:right-5 z-[60] max-w-sm md:w-[400px] mx-auto md:mx-0">
+        <div className={bannerPositionClass}>
           <div
-            className={`rounded-3xl p-4 shadow-[0_24px_60px_rgba(0,0,0,0.32)] border backdrop-blur-2xl flex items-center gap-3.5 ${
+            className={`rounded-3xl p-3.5 sm:p-4 shadow-[0_24px_60px_rgba(0,0,0,0.32)] border backdrop-blur-2xl flex items-center gap-3 ${
               isTeacher
                 ? 'bg-slate-950/95 border-blue-500/40 text-white'
                 : 'bg-slate-950/95 border-emerald-500/40 text-white'
             }`}
           >
-            <div className="relative w-12 h-12 rounded-2xl overflow-hidden shrink-0 shadow-md ring-2 ring-white/20">
+            <div className="relative w-11 h-11 sm:w-12 sm:h-12 rounded-2xl overflow-hidden shrink-0 shadow-md ring-2 ring-white/20">
               <Image
                 src={appIcon}
                 alt={appTitle}
@@ -177,7 +195,7 @@ export const PortalPWAUI: React.FC = () => {
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5">
                 <span className="text-xs font-black tracking-tight text-white truncate">
-                  Install {appTitle}
+                  {appTitle}
                 </span>
                 <span
                   className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full shrink-0 ${
@@ -186,7 +204,7 @@ export const PortalPWAUI: React.FC = () => {
                       : 'bg-emerald-500/20 text-emerald-300'
                   }`}
                 >
-                  Free App
+                  App
                 </span>
               </div>
               <p className="text-[11px] text-slate-300 leading-snug mt-0.5 line-clamp-2">
@@ -194,12 +212,12 @@ export const PortalPWAUI: React.FC = () => {
               </p>
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"
                 disabled={installing}
                 onClick={handleInstallClick}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-extrabold text-white shadow-lg transition active:scale-95 disabled:opacity-60 ${
+                className={`inline-flex items-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl text-xs font-extrabold text-white shadow-lg transition active:scale-95 disabled:opacity-60 ${
                   isTeacher
                     ? 'bg-blue-600 hover:bg-blue-500'
                     : 'bg-emerald-600 hover:bg-emerald-500'
@@ -221,7 +239,7 @@ export const PortalPWAUI: React.FC = () => {
         </div>
       )}
 
-      {/* 4. Universal Device-Aware Install Guide Modal (iOS Safari, Android, Desktop) */}
+      {/* 4. Universal Device-Aware Install Guide Modal */}
       {showInstallGuide && (
         <div
           role="dialog"
@@ -266,7 +284,6 @@ export const PortalPWAUI: React.FC = () => {
               </button>
             </div>
 
-            {/* If native install became ready while modal is open, offer direct 1-tap button */}
             {canInstall && (
               <button
                 type="button"
@@ -282,7 +299,6 @@ export const PortalPWAUI: React.FC = () => {
               </button>
             )}
 
-            {/* Platform-specific 2–3 step instructions */}
             {platform === 'ios-safari' || platform === 'ios-other' ? (
               <ol className="mt-5 space-y-3">
                 {platform === 'ios-other' && (

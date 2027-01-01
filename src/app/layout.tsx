@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { AuthProvider } from '@/context/AuthContext';
 import { PublicThemeLanguageProvider } from '@/context/PublicThemeLanguageContext';
+import { PWAProvider } from '@/context/PWAContext';
+import { PortalPWAUI } from '@/components/pwa/PortalPWAUI';
 import { SchoolJsonLd } from '@/components/seo/JsonLd';
 
 export const metadata: Metadata = {
@@ -76,9 +78,22 @@ export const metadata: Metadata = {
   verification: {
     google: 'Xlskr_Er9mhiqAUvN2TvAnGqbAzEvUTmBe_1trT-zN0',
   },
+  applicationName: 'Success Point School',
+  manifest: '/manifest.webmanifest',
+  appleWebApp: {
+    capable: true,
+    title: 'Success Point',
+    statusBarStyle: 'black-translucent',
+  },
   icons: {
-    icon: '/images/logo.jpeg',
-    apple: '/images/logo.jpeg',
+    icon: [
+      { url: '/icons/student/icon-192x192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/student/icon-512x512.png', sizes: '512x512', type: 'image/png' },
+      { url: '/images/logo.jpeg', type: 'image/jpeg' },
+    ],
+    apple: [
+      { url: '/icons/student/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
+    ],
   },
 };
 
@@ -86,6 +101,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
+  viewportFit: 'cover',
   themeColor: '#214F39',
 };
 
@@ -121,7 +137,12 @@ export default function RootLayout({
       </head>
       <body>
         <AuthProvider>
-          <PublicThemeLanguageProvider>{children}</PublicThemeLanguageProvider>
+          <PublicThemeLanguageProvider>
+            <PWAProvider>
+              {children}
+              <PortalPWAUI />
+            </PWAProvider>
+          </PublicThemeLanguageProvider>
         </AuthProvider>
       </body>
     </html>

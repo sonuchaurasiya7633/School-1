@@ -1,8 +1,9 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
+import { usePathname } from 'next/navigation';
 
-export type PortalType = 'teacher' | 'student';
+export type PortalType = 'school' | 'teacher' | 'student';
 export type DevicePlatform = 'ios-safari' | 'ios-other' | 'android' | 'desktop';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -55,12 +56,23 @@ const PWAContext = createContext<PWAContextType>(defaultContext);
 
 export const usePWA = () => useContext(PWAContext);
 
+function detectPortalFromPath(pathname: string | null): PortalType | null {
+  if (!pathname) return 'school';
+  if (pathname.startsWith('/admin') || pathname.startsWith('/offline')) return null;
+  if (pathname.startsWith('/teacher')) return 'teacher';
+  if (pathname.startsWith('/student') || pathname === '/login') return 'student';
+  return 'school';
+}
+
 interface PWAProviderProps {
-  portal: PortalType;
+  portal?: PortalType;
   children: React.ReactNode;
 }
 
-export const PWAProvider: React.FC<PWAProviderProps> = ({ portal, children }) => {
+export const PWAProvider: React.FC<PWAProviderProps> = ({ portal: forcedPortal, children }) => {
+  const pathname = usePathname();
+  const portal = forcedPortal ?? detectPortalFromPath(pathname);
+
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(false);
   const [platform, setPlatform] = useState<DevicePlatform>('desktop');
@@ -119,7 +131,6 @@ export const PWAProvider: React.FC<PWAProviderProps> = ({ portal, children }) =>
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    // Pick up event if it fired BEFORE React hydrated
     if (window.__spsDeferredPrompt) {
       setDeferredPrompt(window.__spsDeferredPrompt);
     }
@@ -187,7 +198,7 @@ export const PWAProvider: React.FC<PWAProviderProps> = ({ portal, children }) =>
     };
   }, []);
 
-  // 4. Register Service Worker immediately on mount for fastest 1st-visit installability
+  // 4. Register Service Worker globally on mount
   useEffect(() => {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
 
@@ -264,7 +275,6 @@ export const PWAProvider: React.FC<PWAProviderProps> = ({ portal, children }) =>
       }
     }
 
-    // Fallback: always show clear device-specific install instructions (iOS, Android, Desktop)
     setShowInstallGuide(true);
     return 'guide';
   }, [deferredPrompt, isInstalled]);

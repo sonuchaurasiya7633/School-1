@@ -1,6 +1,5 @@
 import React from 'react';
 import type { Metadata, Viewport } from 'next';
-import { PortalPWAShell } from '@/components/pwa/PortalPWAShell';
 
 export const metadata: Metadata = {
   title: 'Student Portal',
@@ -36,5 +35,5 @@ export const viewport: Viewport = {
 };
 
 export default function StudentLayout({ children }: { children: React.ReactNode }) {
-  return <PortalPWAShell portal="student">{children}</PortalPWAShell>;
+  return <>{children}</>;
 }

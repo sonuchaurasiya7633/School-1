@@ -5,7 +5,7 @@ import { usePWA } from '@/context/PWAContext';
 import { Download, Smartphone, CheckCircle2 } from 'lucide-react';
 
 interface InstallAppButtonProps {
-  variant: 'sidebar' | 'header' | 'login';
+  variant: 'sidebar' | 'header' | 'login' | 'public-header' | 'public-drawer';
   onAction?: () => void;
 }
 
@@ -16,10 +16,14 @@ export const InstallAppButton: React.FC<InstallAppButtonProps> = ({ variant, onA
   if (!portal) return null;
 
   const isTeacher = portal === 'teacher';
-  const label = isTeacher ? 'Install Teacher App' : 'Install Student App';
-  const shortLabel = isTeacher ? 'Teacher App' : 'Student App';
+  const isSchool = portal === 'school';
+  const label = isTeacher
+    ? 'Install Teacher App'
+    : isSchool
+    ? 'Install School App'
+    : 'Install Student App';
+  const shortLabel = isTeacher ? 'Teacher App' : isSchool ? 'School App' : 'Student App';
 
-  // When already running as installed standalone PWA
   if (isInstalled) {
     if (variant === 'sidebar') {
       return (
@@ -41,6 +45,44 @@ export const InstallAppButton: React.FC<InstallAppButtonProps> = ({ variant, onA
       setInstalling(false);
     }
   };
+
+  if (variant === 'public-header') {
+    return (
+      <button
+        type="button"
+        disabled={installing}
+        onClick={handleClick}
+        title="Install Success Point School App"
+        aria-label="Install Success Point School App"
+        className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 sm:py-2.5 rounded-xl bg-[#214F39] hover:bg-emerald-800 text-white text-xs font-extrabold shadow-xs transition active:scale-95 disabled:opacity-60"
+      >
+        <Download className="w-4 h-4 shrink-0" />
+        <span className="hidden sm:inline">{installing ? '...' : 'Install App'}</span>
+      </button>
+    );
+  }
+
+  if (variant === 'public-drawer') {
+    return (
+      <button
+        type="button"
+        disabled={installing}
+        onClick={handleClick}
+        className="w-full flex items-center justify-between p-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-[#214F39] transition active:scale-95"
+      >
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-xl bg-[#214F39] text-white flex items-center justify-center shrink-0">
+            <Smartphone className="w-4 h-4" />
+          </div>
+          <div className="text-left">
+            <p className="text-xs font-black text-[#214F39]">Install School App</p>
+            <p className="text-[10px] text-emerald-700">Student &amp; Teacher quick access</p>
+          </div>
+        </div>
+        <Download className="w-4 h-4 text-[#214F39] shrink-0" />
+      </button>
+    );
+  }
 
   if (variant === 'header') {
     return (
