@@ -3,22 +3,6 @@ import type { Metadata, Viewport } from 'next';
 
 export const metadata: Metadata = {
   title: 'Teacher Portal',
-  applicationName: 'SPS Teacher',
-  manifest: '/manifest-teacher.webmanifest',
-  appleWebApp: {
-    capable: true,
-    title: 'SPS Teacher',
-    statusBarStyle: 'black-translucent',
-  },
-  icons: {
-    icon: [
-      { url: '/icons/teacher/icon-192x192.png', sizes: '192x192', type: 'image/png' },
-      { url: '/icons/teacher/icon-512x512.png', sizes: '512x512', type: 'image/png' },
-    ],
-    apple: [
-      { url: '/icons/teacher/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
-    ],
-  },
   robots: {
     index: false,
     follow: false,

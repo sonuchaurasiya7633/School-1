@@ -10,31 +10,27 @@ interface InstallAppButtonProps {
 }
 
 export const InstallAppButton: React.FC<InstallAppButtonProps> = ({ variant, onAction }) => {
-  const { portal, isInstalled, promptInstall } = usePWA();
+  const { portal, isInstalled, canInstall, promptInstall } = usePWA();
   const [installing, setInstalling] = useState(false);
 
   if (!portal) return null;
 
   const isTeacher = portal === 'teacher';
-  const isSchool = portal === 'school';
-  const label = isTeacher
-    ? 'Install Teacher App'
-    : isSchool
-    ? 'Install School App'
-    : 'Install Student App';
-  const shortLabel = isTeacher ? 'Teacher App' : isSchool ? 'School App' : 'Student App';
 
   if (isInstalled) {
     if (variant === 'sidebar') {
       return (
         <div className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-[11px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20">
           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-          <span className="truncate">{shortLabel} Installed</span>
+          <span className="truncate">School App Installed</span>
         </div>
       );
     }
     return null;
   }
+
+  // Only show button when direct 1-tap native install is supported & ready
+  if (!canInstall) return null;
 
   const handleClick = async () => {
     setInstalling(true);
@@ -76,7 +72,7 @@ export const InstallAppButton: React.FC<InstallAppButtonProps> = ({ variant, onA
           </div>
           <div className="text-left">
             <p className="text-xs font-black text-[#214F39]">Install School App</p>
-            <p className="text-[10px] text-emerald-700">Student &amp; Teacher quick access</p>
+            <p className="text-[10px] text-emerald-700">1-Tap direct installation</p>
           </div>
         </div>
         <Download className="w-4 h-4 text-[#214F39] shrink-0" />
@@ -90,7 +86,7 @@ export const InstallAppButton: React.FC<InstallAppButtonProps> = ({ variant, onA
         type="button"
         disabled={installing}
         onClick={handleClick}
-        title={label}
+        title="Install Success Point School App"
         className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold text-white shadow-sm transition-all active:scale-95 disabled:opacity-60 ${
           isTeacher
             ? 'bg-[#0F2942] hover:bg-blue-900'
@@ -98,7 +94,7 @@ export const InstallAppButton: React.FC<InstallAppButtonProps> = ({ variant, onA
         }`}
       >
         <Download className="w-3.5 h-3.5" />
-        <span className="hidden sm:inline">{installing ? 'Installing...' : 'Install App'}</span>
+        <span className="hidden sm:inline">{installing ? '...' : 'Install App'}</span>
         <span className="sm:hidden">Install</span>
       </button>
     );
@@ -118,7 +114,7 @@ export const InstallAppButton: React.FC<InstallAppButtonProps> = ({ variant, onA
       >
         <span className="flex items-center gap-2.5 truncate">
           <Smartphone className="w-4 h-4 shrink-0" />
-          <span className="truncate">{installing ? 'Installing...' : label}</span>
+          <span className="truncate">{installing ? 'Installing...' : 'Install School App'}</span>
         </span>
         <Download className="w-3.5 h-3.5 shrink-0 opacity-80" />
       </button>
@@ -146,9 +142,9 @@ export const InstallAppButton: React.FC<InstallAppButtonProps> = ({ variant, onA
           <Smartphone className="w-4 h-4" />
         </div>
         <div className="min-w-0">
-          <p className="text-xs font-extrabold text-white truncate">{label}</p>
+          <p className="text-xs font-extrabold text-white truncate">Install School App</p>
           <p className="text-[11px] text-slate-300 truncate">
-            Add to your Home Screen for one-tap access
+            Direct 1-tap install on your phone
           </p>
         </div>
       </div>

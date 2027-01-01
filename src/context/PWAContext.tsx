@@ -4,7 +4,6 @@ import React, { createContext, useContext, useEffect, useState, useCallback, use
 import { usePathname } from 'next/navigation';
 
 export type PortalType = 'school' | 'teacher' | 'student';
-export type DevicePlatform = 'ios-safari' | 'ios-other' | 'android' | 'desktop';
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
@@ -26,14 +25,10 @@ interface PWAContextType {
   portal: PortalType | null;
   isInstalled: boolean;
   canInstall: boolean;
-  isIOS: boolean;
-  platform: DevicePlatform;
   isOnline: boolean;
   justCameOnline: boolean;
   updateAvailable: boolean;
-  showInstallGuide: boolean;
-  setShowInstallGuide: (show: boolean) => void;
-  promptInstall: () => Promise<'accepted' | 'dismissed' | 'guide' | 'installed'>;
+  promptInstall: () => Promise<'accepted' | 'dismissed' | 'unavailable'>;
   applyUpdate: () => void;
 }
 
@@ -41,14 +36,10 @@ const defaultContext: PWAContextType = {
   portal: null,
   isInstalled: false,
   canInstall: false,
-  isIOS: false,
-  platform: 'desktop',
   isOnline: true,
   justCameOnline: false,
   updateAvailable: false,
-  showInstallGuide: false,
-  setShowInstallGuide: () => {},
-  promptInstall: async () => 'guide',
+  promptInstall: async () => 'unavailable',
   applyUpdate: () => {},
 };
 
@@ -75,16 +66,14 @@ export const PWAProvider: React.FC<PWAProviderProps> = ({ portal: forcedPortal, 
 
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(false);
-  const [platform, setPlatform] = useState<DevicePlatform>('desktop');
   const [isOnline, setIsOnline] = useState(true);
   const [justCameOnline, setJustCameOnline] = useState(false);
   const [updateAvailable, setUpdateAvailable] = useState(false);
-  const [showInstallGuide, setShowInstallGuide] = useState(false);
 
   const waitingWorkerRef = useRef<ServiceWorker | null>(null);
   const refreshingRef = useRef(false);
 
-  // 1. Detect standalone installation state & device platform
+  // 1. Detect standalone installation state
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
@@ -97,27 +86,11 @@ export const PWAProvider: React.FC<PWAProviderProps> = ({ portal: forcedPortal, 
 
     setIsInstalled(checkStandalone());
 
-    const ua = window.navigator.userAgent || '';
-    const isAppleTouchDevice =
-      /iPad|iPhone|iPod/.test(ua) ||
-      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    const isNonSafariIOS = /CriOS|FxiOS|OPiOS|EdgiOS/i.test(ua);
-    const isAndroid = /Android/i.test(ua);
-
-    if (isAppleTouchDevice) {
-      setPlatform(isNonSafariIOS ? 'ios-other' : 'ios-safari');
-    } else if (isAndroid) {
-      setPlatform('android');
-    } else {
-      setPlatform('desktop');
-    }
-
     const mediaQuery = window.matchMedia('(display-mode: standalone)');
     const handleMediaChange = (e: MediaQueryListEvent) => {
       if (e.matches) {
         setIsInstalled(true);
         setDeferredPrompt(null);
-        setShowInstallGuide(false);
       }
     };
 
@@ -127,7 +100,7 @@ export const PWAProvider: React.FC<PWAProviderProps> = ({ portal: forcedPortal, 
     };
   }, []);
 
-  // 2. Capture beforeinstallprompt (both early pre-hydration & live events)
+  // 2. Capture native beforeinstallprompt (both pre-hydration & live)
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
@@ -153,7 +126,6 @@ export const PWAProvider: React.FC<PWAProviderProps> = ({ portal: forcedPortal, 
       window.__spsAppInstalled = true;
       setIsInstalled(true);
       setDeferredPrompt(null);
-      setShowInstallGuide(false);
     };
 
     window.addEventListener('beforeinstallprompt', handleNativePrompt);
@@ -198,7 +170,7 @@ export const PWAProvider: React.FC<PWAProviderProps> = ({ portal: forcedPortal, 
     };
   }, []);
 
-  // 4. Register Service Worker globally on mount
+  // 4. Register Service Worker immediately on mount
   useEffect(() => {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
 
@@ -252,31 +224,24 @@ export const PWAProvider: React.FC<PWAProviderProps> = ({ portal: forcedPortal, 
     };
   }, []);
 
+  // Direct 1-tap native OS install trigger — no manual instruction popups
   const promptInstall = useCallback(async (): Promise<
-    'accepted' | 'dismissed' | 'guide' | 'installed'
+    'accepted' | 'dismissed' | 'unavailable'
   > => {
-    if (isInstalled) return 'installed';
+    if (isInstalled) return 'unavailable';
 
     const activePrompt = deferredPrompt || window.__spsDeferredPrompt || null;
+    if (!activePrompt) return 'unavailable';
 
-    if (activePrompt) {
-      try {
-        await activePrompt.prompt();
-        const choice = await activePrompt.userChoice;
-        if (choice.outcome === 'accepted') {
-          window.__spsDeferredPrompt = null;
-          setDeferredPrompt(null);
-          return 'accepted';
-        }
-        return 'dismissed';
-      } catch {
-        setShowInstallGuide(true);
-        return 'guide';
-      }
+    try {
+      await activePrompt.prompt();
+      const choice = await activePrompt.userChoice;
+      window.__spsDeferredPrompt = null;
+      setDeferredPrompt(null);
+      return choice.outcome === 'accepted' ? 'accepted' : 'dismissed';
+    } catch {
+      return 'unavailable';
     }
-
-    setShowInstallGuide(true);
-    return 'guide';
   }, [deferredPrompt, isInstalled]);
 
   const applyUpdate = useCallback(() => {
@@ -288,21 +253,15 @@ export const PWAProvider: React.FC<PWAProviderProps> = ({ portal: forcedPortal, 
     }
   }, []);
 
-  const isIOS = (platform === 'ios-safari' || platform === 'ios-other') && !isInstalled;
-
   return (
     <PWAContext.Provider
       value={{
         portal,
         isInstalled,
         canInstall: Boolean(deferredPrompt) && !isInstalled,
-        isIOS,
-        platform,
         isOnline,
         justCameOnline,
         updateAvailable,
-        showInstallGuide,
-        setShowInstallGuide,
         promptInstall,
         applyUpdate,
       }}
