@@ -1,0 +1,55 @@
+{
+  "packageId": "online.successpointschool.twa",
+  "host": "www.successpointschool.online",
+  "name": "Success Point School",
+  "launcherName": "Success Point",
+  "display": "standalone",
+  "themeColor": "#214F39",
+  "themeColorDark": "#0F172A",
+  "navigationColor": "#0F172A",
+  "navigationColorDark": "#0F172A",
+  "navigationDividerColor": "#1E293B",
+  "navigationDividerColorDark": "#1E293B",
+  "backgroundColor": "#0F172A",
+  "enableNotifications": false,
+  "startUrl": "/",
+  "iconUrl": "https://www.successpointschool.online/icons/student/icon-512x512.png",
+  "maskableIconUrl": "https://www.successpointschool.online/icons/student/icon-maskable-512x512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "sps-playstore-key"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [
+    {
+      "name": "Student Portal",
+      "shortName": "Student",
+      "url": "https://www.successpointschool.online/student/dashboard?source=pwa",
+      "chosenIconUrl": "https://www.successpointschool.online/icons/student/icon-192x192.png"
+    },
+    {
+      "name": "Teacher Portal",
+      "shortName": "Teacher",
+      "url": "https://www.successpointschool.online/teacher/dashboard?source=pwa",
+      "chosenIconUrl": "https://www.successpointschool.online/icons/teacher/icon-192x192.png"
+    }
+  ],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://www.successpointschool.online/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {
+    "playBilling": {
+      "enabled": false
+    }
+  },
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "minSdkVersion": 21,
+  "orientation": "portrait"
+}

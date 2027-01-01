@@ -382,6 +382,20 @@ export default function PublicFooter({ initialData, previewMode = false }: Publi
             <div />
           )}
 
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] font-semibold text-emerald-200/80">
+            <Link href="/privacy-policy" className="hover:text-white transition underline-offset-2 hover:underline">
+              Privacy Policy
+            </Link>
+            <span className="text-emerald-600">•</span>
+            <Link href="/terms" className="hover:text-white transition underline-offset-2 hover:underline">
+              Terms of Service
+            </Link>
+            <span className="text-emerald-600">•</span>
+            <Link href="/account-deletion" className="hover:text-white transition underline-offset-2 hover:underline">
+              Account Deletion
+            </Link>
+          </div>
+
           {footerData.bottomBar?.showTagline && (
             <p className="text-[11px] text-emerald-300 font-medium">
               {footerData.bottomBar.tagline || 'Best Education, Good Results.'}
