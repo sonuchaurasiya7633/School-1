@@ -15,9 +15,21 @@ import {
   Check,
   Key,
   GraduationCap,
+  Eye,
+  EyeOff,
+  RefreshCw,
+  AlertCircle,
 } from 'lucide-react';
 import { AvatarUploader } from '@/components/common/AvatarUploader';
 import { authFetch } from '@/lib/api';
+import {
+  validateEmail,
+  validateName,
+  validatePassword,
+  validatePhone,
+  validateSection,
+  generateStrongPassword,
+} from '@/lib/validation';
 
 export default function AdminTeachersPage() {
   const [teachers, setTeachers] = useState<any[]>([]);
@@ -38,8 +50,14 @@ export default function AdminTeachersPage() {
     userId: string;
     email: string;
     password: string;
+    isPasswordReset?: boolean;
   } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [showAddPassword, setShowAddPassword] = useState(true);
+  const [showEditPassword, setShowEditPassword] = useState(true);
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -49,7 +67,7 @@ export default function AdminTeachersPage() {
     gender: 'Female',
     qualification: 'M.Sc., B.Ed',
     specialization: 'Mathematics',
-    password: 'password123',
+    password: '',
     assignedClassId: '',
     assignedSection: 'A',
     assignedSubjectId: '',
@@ -92,14 +110,65 @@ export default function AdminTeachersPage() {
     fetchData();
   }, []);
 
+  const validateTeacherForm = (isEdit: boolean) => {
+    const errors: Record<string, string> = {};
+    const nameErr = validateName(formData.name, 'Teacher name');
+    if (nameErr) errors.name = nameErr;
+
+    const emailErr = validateEmail(formData.email);
+    if (emailErr) errors.email = emailErr;
+
+    const phoneErr = validatePhone(formData.phone, false, 'Phone number');
+    if (phoneErr) errors.phone = phoneErr;
+
+    const passErr = validatePassword(
+      formData.password,
+      !isEdit,
+      isEdit ? 'New password' : 'Login password'
+    );
+    if (passErr) errors.password = passErr;
+
+    if (!isEdit && formData.assignedSection) {
+      const secErr = validateSection(formData.assignedSection);
+      if (secErr) errors.assignedSection = secErr;
+    }
+
+    setFormErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  const openAddModal = () => {
+    setFormErrors({});
+    setSubmitError('');
+    setShowAddPassword(true);
+    setFormData({
+      name: '',
+      email: '',
+      phone: '',
+      address: '',
+      gender: 'Female',
+      qualification: 'M.Sc., B.Ed',
+      specialization: 'Mathematics',
+      password: '',
+      assignedClassId: classes[0]?._id || '',
+      assignedSection: 'A',
+      assignedSubjectId: subjects[0]?._id || '',
+    });
+    setShowAddModal(true);
+  };
+
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError('');
+    if (!validateTeacherForm(false)) return;
+
     try {
+      setSubmitting(true);
       const assignedClasses = [];
       if (formData.assignedClassId && formData.assignedSubjectId) {
         assignedClasses.push({
           class: formData.assignedClassId,
-          section: formData.assignedSection,
+          section: (formData.assignedSection || 'A').trim().toUpperCase(),
           subject: formData.assignedSubjectId,
         });
       }
@@ -109,6 +178,9 @@ export default function AdminTeachersPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...formData,
+          name: formData.name.trim(),
+          email: formData.email.trim().toLowerCase(),
+          phone: formData.phone.trim(),
           assignedClasses,
         }),
       });
@@ -117,12 +189,13 @@ export default function AdminTeachersPage() {
       if (data.success) {
         setShowAddModal(false);
         const createdUser = data.teacher?.user;
-        const savedPass = formData.password || 'password123';
+        const savedPass = formData.password;
         setCreatedCredentials({
-          name: createdUser?.name || formData.name,
+          name: createdUser?.name || formData.name.trim(),
           userId: createdUser?.userId || '',
-          email: createdUser?.email || formData.email,
+          email: createdUser?.email || formData.email.trim().toLowerCase(),
           password: savedPass,
+          isPasswordReset: false,
         });
         setFormData({
           name: '',
@@ -132,41 +205,50 @@ export default function AdminTeachersPage() {
           gender: 'Female',
           qualification: 'M.Sc., B.Ed',
           specialization: 'Mathematics',
-          password: 'password123',
+          password: '',
           assignedClassId: classes[0]?._id || '',
           assignedSection: 'A',
           assignedSubjectId: subjects[0]?._id || '',
         });
         fetchData();
       } else {
-        alert(data.message || 'Error adding teacher.');
+        setSubmitError(data.message || 'Error adding teacher.');
       }
     } catch (err) {
       console.error(err);
+      setSubmitError('Network error occurred while adding teacher.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleEditSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedTeacher) return;
+    setSubmitError('');
+    if (!validateTeacherForm(true)) return;
+
     try {
+      setSubmitting(true);
       const formattedAssigned = editAssignedClasses.map((ac) => ({
         class: ac.class,
-        section: ac.section,
+        section: (ac.section || 'A').trim().toUpperCase(),
         subject: ac.subject,
       }));
+
+      const newPassword = formData.password ? formData.password : undefined;
 
       const res = await authFetch('/api/admin/teachers', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           teacherId: selectedTeacher._id,
-          name: formData.name,
-          email: formData.email,
-          phone: formData.phone,
-          qualification: formData.qualification,
-          specialization: formData.specialization,
-          password: formData.password || undefined,
+          name: formData.name.trim(),
+          email: formData.email.trim().toLowerCase(),
+          phone: formData.phone.trim(),
+          qualification: formData.qualification.trim(),
+          specialization: formData.specialization.trim(),
+          password: newPassword,
           assignedClasses: formattedAssigned,
         }),
       });
@@ -174,12 +256,24 @@ export default function AdminTeachersPage() {
       const data = await res.json();
       if (data.success) {
         setShowEditModal(false);
+        if (newPassword) {
+          setCreatedCredentials({
+            name: data.teacher?.user?.name || formData.name.trim(),
+            userId: data.teacher?.user?.userId || selectedTeacher.user?.userId || '',
+            email: data.teacher?.user?.email || formData.email.trim().toLowerCase(),
+            password: newPassword,
+            isPasswordReset: true,
+          });
+        }
         fetchData();
       } else {
-        alert(data.message || 'Error updating teacher.');
+        setSubmitError(data.message || 'Error updating teacher.');
       }
     } catch (err) {
       console.error(err);
+      setSubmitError('Network error occurred while updating teacher.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -249,6 +343,9 @@ export default function AdminTeachersPage() {
   };
 
   const openEditModal = (t: any) => {
+    setFormErrors({});
+    setSubmitError('');
+    setShowEditPassword(true);
     setSelectedTeacher(t);
     setFormData({
       ...formData,
@@ -293,7 +390,7 @@ export default function AdminTeachersPage() {
           <p className="text-xs text-slate-500">Total assigned educators: {teachers.length}</p>
         </div>
         <button
-          onClick={() => setShowAddModal(true)}
+          onClick={openAddModal}
           className="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-xs transition"
         >
           <Plus className="w-4 h-4" />
@@ -429,18 +526,29 @@ export default function AdminTeachersPage() {
               </button>
             </div>
 
-            <form onSubmit={handleAddSubmit} className="space-y-4 mt-4 text-xs">
-              <div className="grid grid-cols-2 gap-3">
+            <form onSubmit={handleAddSubmit} noValidate className="space-y-4 mt-4 text-xs">
+              {submitError && (
+                <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                  <span className="font-semibold">{submitError}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="font-semibold text-slate-700">Teacher Name *</label>
                   <input
                     type="text"
                     required
                     value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full mt-1 p-2 border border-slate-300 rounded-lg"
+                    onChange={(e) => {
+                      setFormData({ ...formData, name: e.target.value });
+                      if (formErrors.name) setFormErrors((p) => ({ ...p, name: '' }));
+                    }}
+                    className={`w-full mt-1 p-2 border rounded-lg ${formErrors.name ? 'border-rose-400 bg-rose-50/40' : 'border-slate-300'}`}
                     placeholder="e.g. Mrs. Anjali Mehta"
                   />
+                  {formErrors.name && <p className="text-[11px] text-rose-600 mt-1 font-medium">{formErrors.name}</p>}
                 </div>
                 <div>
                   <label className="font-semibold text-slate-700">Email Address *</label>
@@ -448,14 +556,32 @@ export default function AdminTeachersPage() {
                     type="email"
                     required
                     value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="w-full mt-1 p-2 border border-slate-300 rounded-lg"
-                    placeholder="anjali@school.com"
+                    onChange={(e) => {
+                      setFormData({ ...formData, email: e.target.value });
+                      if (formErrors.email) setFormErrors((p) => ({ ...p, email: '' }));
+                    }}
+                    className={`w-full mt-1 p-2 border rounded-lg ${formErrors.email ? 'border-rose-400 bg-rose-50/40' : 'border-slate-300'}`}
+                    placeholder="e.g. anjali@gmail.com"
                   />
+                  {formErrors.email && <p className="text-[11px] text-rose-600 mt-1 font-medium">{formErrors.email}</p>}
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="font-semibold text-slate-700">Mobile Number</label>
+                  <input
+                    type="tel"
+                    value={formData.phone}
+                    onChange={(e) => {
+                      setFormData({ ...formData, phone: e.target.value });
+                      if (formErrors.phone) setFormErrors((p) => ({ ...p, phone: '' }));
+                    }}
+                    className={`w-full mt-1 p-2 border rounded-lg ${formErrors.phone ? 'border-rose-400 bg-rose-50/40' : 'border-slate-300'}`}
+                    placeholder="e.g. 9876543210"
+                  />
+                  {formErrors.phone && <p className="text-[11px] text-rose-600 mt-1 font-medium">{formErrors.phone}</p>}
+                </div>
                 <div>
                   <label className="font-semibold text-slate-700">Qualification</label>
                   <input
@@ -463,6 +589,7 @@ export default function AdminTeachersPage() {
                     value={formData.qualification}
                     onChange={(e) => setFormData({ ...formData, qualification: e.target.value })}
                     className="w-full mt-1 p-2 border border-slate-300 rounded-lg"
+                    placeholder="M.Sc., B.Ed"
                   />
                 </div>
                 <div>
@@ -472,8 +599,58 @@ export default function AdminTeachersPage() {
                     value={formData.specialization}
                     onChange={(e) => setFormData({ ...formData, specialization: e.target.value })}
                     className="w-full mt-1 p-2 border border-slate-300 rounded-lg"
+                    placeholder="Mathematics"
                   />
                 </div>
+              </div>
+
+              {/* Create Login Password Section */}
+              <div className="p-3.5 bg-emerald-50/70 rounded-xl border border-emerald-200">
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="font-bold text-emerald-950 flex items-center gap-1.5">
+                    <Key className="w-3.5 h-3.5 text-emerald-700" />
+                    <span>Create Teacher Login Password *</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormData({ ...formData, password: generateStrongPassword('TCH') });
+                      if (formErrors.password) setFormErrors((p) => ({ ...p, password: '' }));
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-emerald-300 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 transition"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    <span>Generate</span>
+                  </button>
+                </div>
+                <div className="relative">
+                  <input
+                    type={showAddPassword ? 'text' : 'password'}
+                    required
+                    value={formData.password}
+                    onChange={(e) => {
+                      setFormData({ ...formData, password: e.target.value });
+                      if (formErrors.password) setFormErrors((p) => ({ ...p, password: '' }));
+                    }}
+                    className={`w-full p-2 pr-9 border rounded-lg bg-white font-mono ${formErrors.password ? 'border-rose-400' : 'border-emerald-300'}`}
+                    placeholder="Min 6 characters (e.g. TCH@2026)"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowAddPassword((v) => !v)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                    aria-label="Toggle password visibility"
+                  >
+                    {showAddPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                {formErrors.password ? (
+                  <p className="text-[11px] text-rose-600 mt-1 font-medium">{formErrors.password}</p>
+                ) : (
+                  <p className="text-[10px] text-emerald-800 mt-1">
+                    Teacher is password se /teacher/login par sign in karenge (min 6 characters).
+                  </p>
+                )}
               </div>
 
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
@@ -498,9 +675,16 @@ export default function AdminTeachersPage() {
                     <input
                       type="text"
                       value={formData.assignedSection}
-                      onChange={(e) => setFormData({ ...formData, assignedSection: e.target.value })}
-                      className="w-full mt-1 p-1.5 border border-slate-300 rounded-md"
+                      onChange={(e) => {
+                        setFormData({ ...formData, assignedSection: e.target.value.toUpperCase() });
+                        if (formErrors.assignedSection) setFormErrors((p) => ({ ...p, assignedSection: '' }));
+                      }}
+                      className={`w-full mt-1 p-1.5 border rounded-md uppercase ${formErrors.assignedSection ? 'border-rose-400' : 'border-slate-300'}`}
+                      placeholder="A"
                     />
+                    {formErrors.assignedSection && (
+                      <p className="text-[10px] text-rose-600 mt-0.5">{formErrors.assignedSection}</p>
+                    )}
                   </div>
                   <div>
                     <label className="text-[11px] text-slate-500">Subject</label>
@@ -529,9 +713,10 @@ export default function AdminTeachersPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg"
+                  disabled={submitting}
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg disabled:opacity-50"
                 >
-                  Save Teacher
+                  {submitting ? 'Saving...' : 'Save Teacher'}
                 </button>
               </div>
             </form>
@@ -555,7 +740,14 @@ export default function AdminTeachersPage() {
               </button>
             </div>
 
-            <form onSubmit={handleEditSubmit} className="space-y-4 mt-4 text-xs">
+            <form onSubmit={handleEditSubmit} noValidate className="space-y-4 mt-4 text-xs">
+              {submitError && (
+                <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                  <span className="font-semibold">{submitError}</span>
+                </div>
+              )}
+
               <div className="flex flex-col items-center justify-center py-3 px-4 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
                 <AvatarUploader
                   currentAvatar={selectedTeacher?.user?.avatar}
@@ -573,38 +765,51 @@ export default function AdminTeachersPage() {
                 <span className="text-[11px] text-slate-500 font-medium mt-1">Super Admin: Change Faculty Profile Picture</span>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="font-semibold text-slate-700">Full Name</label>
+                  <label className="font-semibold text-slate-700">Full Name *</label>
                   <input
                     type="text"
                     required
                     value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full mt-1 p-2 border border-slate-300 rounded-lg text-xs"
+                    onChange={(e) => {
+                      setFormData({ ...formData, name: e.target.value });
+                      if (formErrors.name) setFormErrors((p) => ({ ...p, name: '' }));
+                    }}
+                    className={`w-full mt-1 p-2 border rounded-lg text-xs ${formErrors.name ? 'border-rose-400 bg-rose-50/40' : 'border-slate-300'}`}
                   />
+                  {formErrors.name && <p className="text-[11px] text-rose-600 mt-1 font-medium">{formErrors.name}</p>}
                 </div>
                 <div>
-                  <label className="font-semibold text-slate-700">Email Address (Login ID)</label>
+                  <label className="font-semibold text-slate-700">Email Address (Login ID) *</label>
                   <input
                     type="email"
                     required
                     value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="w-full mt-1 p-2 border border-slate-300 rounded-lg text-xs"
+                    onChange={(e) => {
+                      setFormData({ ...formData, email: e.target.value });
+                      if (formErrors.email) setFormErrors((p) => ({ ...p, email: '' }));
+                    }}
+                    className={`w-full mt-1 p-2 border rounded-lg text-xs ${formErrors.email ? 'border-rose-400 bg-rose-50/40' : 'border-slate-300'}`}
                   />
+                  {formErrors.email && <p className="text-[11px] text-rose-600 mt-1 font-medium">{formErrors.email}</p>}
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="font-semibold text-slate-700">Phone</label>
+                  <label className="font-semibold text-slate-700">Mobile Number</label>
                   <input
-                    type="text"
+                    type="tel"
                     value={formData.phone}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    className="w-full mt-1 p-2 border border-slate-300 rounded-lg text-xs"
+                    onChange={(e) => {
+                      setFormData({ ...formData, phone: e.target.value });
+                      if (formErrors.phone) setFormErrors((p) => ({ ...p, phone: '' }));
+                    }}
+                    placeholder="9876543210"
+                    className={`w-full mt-1 p-2 border rounded-lg text-xs ${formErrors.phone ? 'border-rose-400 bg-rose-50/40' : 'border-slate-300'}`}
                   />
+                  {formErrors.phone && <p className="text-[11px] text-rose-600 mt-1 font-medium">{formErrors.phone}</p>}
                 </div>
                 <div>
                   <label className="font-semibold text-slate-700">Qualification</label>
@@ -626,21 +831,52 @@ export default function AdminTeachersPage() {
                 </div>
               </div>
 
-              {/* Password Reset Field */}
-              <div className="p-3 bg-amber-50/80 rounded-2xl border border-amber-200">
-                <label className="font-bold text-amber-900 block text-xs mb-1">
-                  Reset Teacher Login Password (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={formData.password}
-                  onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                  placeholder="Enter new password, or leave blank to keep unchanged"
-                  className="w-full p-2 border border-amber-300 rounded-lg text-xs bg-white text-slate-900 placeholder:text-slate-400"
-                />
-                <span className="text-[10px] text-amber-800 mt-1 block">
-                  Agar teacher password bhool jaye, to yaha naya password enter kar ke update kar sakte hain.
-                </span>
+              {/* Password Update / Reset Field */}
+              <div className="p-3.5 bg-amber-50/80 rounded-2xl border border-amber-200">
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="font-bold text-amber-950 text-xs flex items-center gap-1.5">
+                    <Key className="w-3.5 h-3.5 text-amber-700" />
+                    <span>Update / Reset Teacher Password (Optional)</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormData({ ...formData, password: generateStrongPassword('TCH') });
+                      if (formErrors.password) setFormErrors((p) => ({ ...p, password: '' }));
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-[11px] font-bold text-amber-900 hover:bg-amber-100 transition"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    <span>Generate</span>
+                  </button>
+                </div>
+                <div className="relative">
+                  <input
+                    type={showEditPassword ? 'text' : 'password'}
+                    value={formData.password}
+                    onChange={(e) => {
+                      setFormData({ ...formData, password: e.target.value });
+                      if (formErrors.password) setFormErrors((p) => ({ ...p, password: '' }));
+                    }}
+                    placeholder="Enter new password (min 6 chars) or leave blank to keep unchanged"
+                    className={`w-full p-2 pr-9 border rounded-lg text-xs bg-white font-mono text-slate-900 placeholder:font-sans placeholder:text-slate-400 ${formErrors.password ? 'border-rose-400' : 'border-amber-300'}`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowEditPassword((v) => !v)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                    aria-label="Toggle password visibility"
+                  >
+                    {showEditPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                {formErrors.password ? (
+                  <p className="text-[11px] text-rose-600 mt-1 font-medium">{formErrors.password}</p>
+                ) : (
+                  <span className="text-[10px] text-amber-800 mt-1 block">
+                    Naya password daal kar Save karne par aapko updated credentials copy karne ka popup mil jayega.
+                  </span>
+                )}
               </div>
 
               {/* Class-wise & Subject-wise Assignment Section */}
@@ -772,8 +1008,16 @@ export default function AdminTeachersPage() {
                   <CheckCircle2 className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="font-black text-base text-slate-900">Teacher Registered Successfully!</h3>
-                  <p className="text-xs text-slate-500">Teacher login credentials generated</p>
+                  <h3 className="font-black text-base text-slate-900">
+                    {createdCredentials.isPasswordReset
+                      ? 'Teacher Password Updated!'
+                      : 'Teacher Registered Successfully!'}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {createdCredentials.isPasswordReset
+                      ? 'Updated login credentials ready to share'
+                      : 'Teacher login credentials generated'}
+                  </p>
                 </div>
               </div>
               <button

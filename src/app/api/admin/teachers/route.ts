@@ -11,6 +11,31 @@ import {
   reconcileAllFacultyWithTeachers,
   syncTeacherProfileToFaculty,
 } from '@/lib/teacherFacultySync';
+import {
+  validateEmail,
+  validateName,
+  validatePassword,
+  validatePhone,
+  validateSection,
+} from '@/lib/validation';
+
+async function generateNextTeacherId(): Promise<string> {
+  const existing = await User.find({ role: 'teacher', userId: /^TCH\d+$/i })
+    .select('userId')
+    .lean();
+  let maxNum = 0;
+  for (const u of existing) {
+    const num = parseInt(String(u.userId).replace(/^TCH/i, ''), 10);
+    if (!Number.isNaN(num) && num > maxNum) maxNum = num;
+  }
+  let candidateNum = maxNum + 1;
+  let candidate = `TCH${String(candidateNum).padStart(3, '0')}`;
+  while (await User.exists({ userId: candidate })) {
+    candidateNum += 1;
+    candidate = `TCH${String(candidateNum).padStart(3, '0')}`;
+  }
+  return candidate;
+}
 
 export const dynamic = 'force-dynamic';
 
@@ -96,9 +121,17 @@ export async function POST(req: NextRequest) {
     const data = await req.json();
     const { name, email, phone, address, gender, qualification, specialization, assignedClasses, password } = data;
 
-    if (!name || !email) {
-      return NextResponse.json({ success: false, message: 'Name and email are required.' }, { status: 400 });
-    }
+    const nameErr = validateName(name, 'Teacher name');
+    if (nameErr) return NextResponse.json({ success: false, message: nameErr }, { status: 400 });
+
+    const emailErr = validateEmail(email);
+    if (emailErr) return NextResponse.json({ success: false, message: emailErr }, { status: 400 });
+
+    const phoneErr = validatePhone(phone, false, 'Phone number');
+    if (phoneErr) return NextResponse.json({ success: false, message: phoneErr }, { status: 400 });
+
+    const passErr = validatePassword(password, true, 'Login password');
+    if (passErr) return NextResponse.json({ success: false, message: passErr }, { status: 400 });
 
     const cleanEmail = email.toLowerCase().trim();
     const existingUser = await User.findOne({ email: cleanEmail });
@@ -106,9 +139,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, message: `A user with email "${cleanEmail}" already exists.` }, { status: 400 });
     }
 
-    const count = await User.countDocuments({ role: 'teacher' });
-    const userId = `TCH${String(count + 1).padStart(3, '0')}`;
-    const hashedPassword = await hashPassword(password || 'password123');
+    const userId = await generateNextTeacherId();
+    const hashedPassword = await hashPassword(password);
 
     const newUser = await User.create({
       userId,
@@ -116,8 +148,8 @@ export async function POST(req: NextRequest) {
       email: cleanEmail,
       password: hashedPassword,
       role: 'teacher',
-      phone: phone || '',
-      address: address || '',
+      phone: (phone || '').trim(),
+      address: (address || '').trim(),
       gender: gender || 'Male',
       isActive: true,
     });
@@ -190,8 +222,41 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ success: false, message: 'Teacher profile not found.' }, { status: 404 });
     }
 
-    if (qualification !== undefined) profile.qualification = qualification;
-    if (specialization !== undefined) profile.specialization = specialization;
+    // Validate fields before saving anything
+    if (name !== undefined) {
+      const nameErr = validateName(name, 'Teacher name');
+      if (nameErr) return NextResponse.json({ success: false, message: nameErr }, { status: 400 });
+    }
+    if (email !== undefined) {
+      const emailErr = validateEmail(email);
+      if (emailErr) return NextResponse.json({ success: false, message: emailErr }, { status: 400 });
+    }
+    if (phone !== undefined) {
+      const phoneErr = validatePhone(phone, false, 'Phone number');
+      if (phoneErr) return NextResponse.json({ success: false, message: phoneErr }, { status: 400 });
+    }
+    if (password !== undefined && password !== '') {
+      const passErr = validatePassword(password, false, 'New password');
+      if (passErr) return NextResponse.json({ success: false, message: passErr }, { status: 400 });
+    }
+    if (assignedClasses !== undefined && Array.isArray(assignedClasses)) {
+      for (const ac of assignedClasses) {
+        const secErr = validateSection(ac.section || 'A');
+        if (secErr) return NextResponse.json({ success: false, message: secErr }, { status: 400 });
+      }
+    }
+
+    const user = await User.findById(profile.user);
+    if (user && email !== undefined) {
+      const cleanEmail = email.toLowerCase().trim();
+      const dupUser = await User.findOne({ _id: { $ne: user._id }, email: cleanEmail });
+      if (dupUser) {
+        return NextResponse.json({ success: false, message: `Email "${cleanEmail}" is already used by another user.` }, { status: 400 });
+      }
+    }
+
+    if (qualification !== undefined) profile.qualification = qualification.trim();
+    if (specialization !== undefined) profile.specialization = specialization.trim();
 
     if (assignedClasses !== undefined) {
       const cleanAssignedClasses: any[] = [];
@@ -220,23 +285,15 @@ export async function PUT(req: NextRequest) {
 
     await profile.save();
 
-    const user = await User.findById(profile.user);
     if (user) {
-      if (name) user.name = name.trim();
-      if (email) {
-        const cleanEmail = email.toLowerCase().trim();
-        const dupUser = await User.findOne({ _id: { $ne: user._id }, email: cleanEmail });
-        if (dupUser) {
-          return NextResponse.json({ success: false, message: `Email "${cleanEmail}" is already used by another user.` }, { status: 400 });
-        }
-        user.email = cleanEmail;
-      }
-      if (phone !== undefined) user.phone = phone;
-      if (address !== undefined) user.address = address;
+      if (name !== undefined) user.name = name.trim();
+      if (email !== undefined) user.email = email.toLowerCase().trim();
+      if (phone !== undefined) user.phone = (phone || '').trim();
+      if (address !== undefined) user.address = (address || '').trim();
       if (gender) user.gender = gender;
       if (isActive !== undefined) user.isActive = isActive;
-      if (password && password.trim()) {
-        user.password = await hashPassword(password.trim());
+      if (password && password.length >= 6) {
+        user.password = await hashPassword(password);
       }
       await user.save();
     }

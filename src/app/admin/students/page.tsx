@@ -8,6 +8,7 @@ import {
   Search,
   Filter,
   Eye,
+  EyeOff,
   Edit2,
   Trash2,
   CheckCircle2,
@@ -19,9 +20,20 @@ import {
   Copy,
   Check,
   Key,
+  RefreshCw,
+  AlertCircle,
 } from 'lucide-react';
 import { AvatarUploader } from '@/components/common/AvatarUploader';
 import { authFetch } from '@/lib/api';
+import {
+  validateEmail,
+  validateName,
+  validatePassword,
+  validatePhone,
+  validateRollNumber,
+  validateSection,
+  generateStrongPassword,
+} from '@/lib/validation';
 
 export default function AdminStudentsPage() {
   const [students, setStudents] = useState<any[]>([]);
@@ -40,8 +52,14 @@ export default function AdminStudentsPage() {
     userId: string;
     email: string;
     password: string;
+    isPasswordReset?: boolean;
   } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [showAddPassword, setShowAddPassword] = useState(true);
+  const [showEditPassword, setShowEditPassword] = useState(true);
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -57,7 +75,7 @@ export default function AdminStudentsPage() {
     parentName: '',
     parentPhone: '',
     bloodGroup: 'O+',
-    password: 'password123',
+    password: '',
   });
 
   const fetchData = async () => {
@@ -89,24 +107,92 @@ export default function AdminStudentsPage() {
     fetchData();
   };
 
+  const validateStudentForm = (isEdit: boolean) => {
+    const errors: Record<string, string> = {};
+    const nameErr = validateName(formData.name, 'Student name');
+    if (nameErr) errors.name = nameErr;
+
+    const emailErr = validateEmail(formData.email);
+    if (emailErr) errors.email = emailErr;
+
+    if (!formData.classId) errors.classId = 'Please select a class.';
+
+    const secErr = validateSection(formData.section);
+    if (secErr) errors.section = secErr;
+
+    const rollErr = validateRollNumber(formData.rollNumber);
+    if (rollErr) errors.rollNumber = rollErr;
+
+    const pNameErr = validateName(formData.parentName, 'Parent / Guardian name');
+    if (pNameErr) errors.parentName = pNameErr;
+
+    const pPhoneErr = validatePhone(formData.parentPhone, !isEdit, 'Parent phone number');
+    if (pPhoneErr) errors.parentPhone = pPhoneErr;
+
+    const passErr = validatePassword(
+      formData.password,
+      !isEdit,
+      isEdit ? 'New password' : 'Login password'
+    );
+    if (passErr) errors.password = passErr;
+
+    setFormErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  const openAddModal = () => {
+    setFormErrors({});
+    setSubmitError('');
+    setShowAddPassword(true);
+    setFormData({
+      name: '',
+      email: '',
+      phone: '',
+      address: '',
+      gender: 'Male',
+      dateOfBirth: '',
+      rollNumber: '',
+      classId: classes[0]?._id || '',
+      section: 'A',
+      parentName: '',
+      parentPhone: '',
+      bloodGroup: 'O+',
+      password: '',
+    });
+    setShowAddModal(true);
+  };
+
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError('');
+    if (!validateStudentForm(false)) return;
+
     try {
+      setSubmitting(true);
       const res = await authFetch('/api/admin/students', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          ...formData,
+          name: formData.name.trim(),
+          email: formData.email.trim().toLowerCase(),
+          section: formData.section.trim().toUpperCase(),
+          rollNumber: formData.rollNumber.trim(),
+          parentName: formData.parentName.trim(),
+          parentPhone: formData.parentPhone.trim(),
+        }),
       });
       const data = await res.json();
       if (data.success) {
         setShowAddModal(false);
         const createdUser = data.student?.user;
-        const savedPassword = formData.password || 'password123';
+        const savedPassword = formData.password;
         setCreatedCredentials({
-          name: createdUser?.name || formData.name,
+          name: createdUser?.name || formData.name.trim(),
           userId: createdUser?.userId || '',
-          email: createdUser?.email || formData.email,
+          email: createdUser?.email || formData.email.trim().toLowerCase(),
           password: savedPassword,
+          isPasswordReset: false,
         });
         setFormData({
           name: '',
@@ -121,38 +207,65 @@ export default function AdminStudentsPage() {
           parentName: '',
           parentPhone: '',
           bloodGroup: 'O+',
-          password: 'password123',
+          password: '',
         });
         fetchData();
       } else {
-        alert(data.message || 'Error creating student.');
+        setSubmitError(data.message || 'Error creating student.');
       }
     } catch (err) {
       console.error(err);
+      setSubmitError('Network error occurred while enrolling student.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleEditSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedStudent) return;
+    setSubmitError('');
+    if (!validateStudentForm(true)) return;
+
     try {
+      setSubmitting(true);
+      const newPassword = formData.password ? formData.password : undefined;
       const res = await authFetch('/api/admin/students', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           studentId: selectedStudent._id,
           ...formData,
+          name: formData.name.trim(),
+          email: formData.email.trim().toLowerCase(),
+          section: formData.section.trim().toUpperCase(),
+          rollNumber: formData.rollNumber.trim(),
+          parentName: formData.parentName.trim(),
+          parentPhone: formData.parentPhone.trim(),
+          password: newPassword,
         }),
       });
       const data = await res.json();
       if (data.success) {
         setShowEditModal(false);
+        if (newPassword) {
+          setCreatedCredentials({
+            name: data.student?.user?.name || formData.name.trim(),
+            userId: data.student?.user?.userId || selectedStudent.user?.userId || '',
+            email: data.student?.user?.email || formData.email.trim().toLowerCase(),
+            password: newPassword,
+            isPasswordReset: true,
+          });
+        }
         fetchData();
       } else {
-        alert(data.message || 'Error updating student.');
+        setSubmitError(data.message || 'Error updating student.');
       }
     } catch (err) {
       console.error(err);
+      setSubmitError('Network error occurred while updating student.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -186,6 +299,9 @@ export default function AdminStudentsPage() {
   };
 
   const openEditModal = (student: any) => {
+    setFormErrors({});
+    setSubmitError('');
+    setShowEditPassword(true);
     setSelectedStudent(student);
     setFormData({
       name: student.user.name,
@@ -253,12 +369,7 @@ export default function AdminStudentsPage() {
           </select>
 
           <button
-            onClick={() => {
-              if (classes.length > 0) {
-                setFormData((prev) => ({ ...prev, classId: classes[0]._id }));
-              }
-              setShowAddModal(true);
-            }}
+            onClick={openAddModal}
             className="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-xs transition shrink-0"
           >
             <Plus className="w-4 h-4" />
@@ -391,18 +502,29 @@ export default function AdminStudentsPage() {
               </button>
             </div>
 
-            <form onSubmit={handleAddSubmit} className="space-y-4 mt-4 text-xs">
-              <div className="grid grid-cols-2 gap-3">
+            <form onSubmit={handleAddSubmit} noValidate className="space-y-4 mt-4 text-xs">
+              {submitError && (
+                <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                  <span className="font-semibold">{submitError}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="font-semibold text-slate-700">Full Name *</label>
                   <input
                     type="text"
                     required
                     value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full mt-1 p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500"
+                    onChange={(e) => {
+                      setFormData({ ...formData, name: e.target.value });
+                      if (formErrors.name) setFormErrors((p) => ({ ...p, name: '' }));
+                    }}
+                    className={`w-full mt-1 p-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 ${formErrors.name ? 'border-rose-400 bg-rose-50/40' : 'border-slate-300'}`}
                     placeholder="e.g. Aryan Sharma"
                   />
+                  {formErrors.name && <p className="text-[11px] text-rose-600 mt-1 font-medium">{formErrors.name}</p>}
                 </div>
                 <div>
                   <label className="font-semibold text-slate-700">Email Address *</label>
@@ -410,10 +532,14 @@ export default function AdminStudentsPage() {
                     type="email"
                     required
                     value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="w-full mt-1 p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500"
-                    placeholder="aryan@school.com"
+                    onChange={(e) => {
+                      setFormData({ ...formData, email: e.target.value });
+                      if (formErrors.email) setFormErrors((p) => ({ ...p, email: '' }));
+                    }}
+                    className={`w-full mt-1 p-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 ${formErrors.email ? 'border-rose-400 bg-rose-50/40' : 'border-slate-300'}`}
+                    placeholder="aryan@gmail.com"
                   />
+                  {formErrors.email && <p className="text-[11px] text-rose-600 mt-1 font-medium">{formErrors.email}</p>}
                 </div>
               </div>
 
@@ -423,8 +549,11 @@ export default function AdminStudentsPage() {
                   <select
                     required
                     value={formData.classId}
-                    onChange={(e) => setFormData({ ...formData, classId: e.target.value })}
-                    className="w-full mt-1 p-2 border border-slate-300 rounded-lg"
+                    onChange={(e) => {
+                      setFormData({ ...formData, classId: e.target.value });
+                      if (formErrors.classId) setFormErrors((p) => ({ ...p, classId: '' }));
+                    }}
+                    className={`w-full mt-1 p-2 border rounded-lg ${formErrors.classId ? 'border-rose-400 bg-rose-50/40' : 'border-slate-300'}`}
                   >
                     <option value="">Select Class</option>
                     {classes.map((c) => (
@@ -433,6 +562,7 @@ export default function AdminStudentsPage() {
                       </option>
                     ))}
                   </select>
+                  {formErrors.classId && <p className="text-[11px] text-rose-600 mt-1 font-medium">{formErrors.classId}</p>}
                 </div>
                 <div>
                   <label className="font-semibold text-slate-700">Section *</label>
@@ -440,10 +570,14 @@ export default function AdminStudentsPage() {
                     type="text"
                     required
                     value={formData.section}
-                    onChange={(e) => setFormData({ ...formData, section: e.target.value })}
-                    className="w-full mt-1 p-2 border border-slate-300 rounded-lg"
+                    onChange={(e) => {
+                      setFormData({ ...formData, section: e.target.value.toUpperCase() });
+                      if (formErrors.section) setFormErrors((p) => ({ ...p, section: '' }));
+                    }}
+                    className={`w-full mt-1 p-2 border rounded-lg uppercase ${formErrors.section ? 'border-rose-400 bg-rose-50/40' : 'border-slate-300'}`}
                     placeholder="A"
                   />
+                  {formErrors.section && <p className="text-[11px] text-rose-600 mt-1 font-medium">{formErrors.section}</p>}
                 </div>
                 <div>
                   <label className="font-semibold text-slate-700">Roll Number *</label>
@@ -451,39 +585,51 @@ export default function AdminStudentsPage() {
                     type="text"
                     required
                     value={formData.rollNumber}
-                    onChange={(e) => setFormData({ ...formData, rollNumber: e.target.value })}
-                    className="w-full mt-1 p-2 border border-slate-300 rounded-lg"
+                    onChange={(e) => {
+                      setFormData({ ...formData, rollNumber: e.target.value });
+                      if (formErrors.rollNumber) setFormErrors((p) => ({ ...p, rollNumber: '' }));
+                    }}
+                    className={`w-full mt-1 p-2 border rounded-lg ${formErrors.rollNumber ? 'border-rose-400 bg-rose-50/40' : 'border-slate-300'}`}
                     placeholder="104"
                   />
+                  {formErrors.rollNumber && <p className="text-[11px] text-rose-600 mt-1 font-medium">{formErrors.rollNumber}</p>}
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="font-semibold text-slate-700">Parent / Guardian Name *</label>
                   <input
                     type="text"
                     required
                     value={formData.parentName}
-                    onChange={(e) => setFormData({ ...formData, parentName: e.target.value })}
-                    className="w-full mt-1 p-2 border border-slate-300 rounded-lg"
+                    onChange={(e) => {
+                      setFormData({ ...formData, parentName: e.target.value });
+                      if (formErrors.parentName) setFormErrors((p) => ({ ...p, parentName: '' }));
+                    }}
+                    className={`w-full mt-1 p-2 border rounded-lg ${formErrors.parentName ? 'border-rose-400 bg-rose-50/40' : 'border-slate-300'}`}
                     placeholder="Rajesh Sharma"
                   />
+                  {formErrors.parentName && <p className="text-[11px] text-rose-600 mt-1 font-medium">{formErrors.parentName}</p>}
                 </div>
                 <div>
-                  <label className="font-semibold text-slate-700">Parent Phone *</label>
+                  <label className="font-semibold text-slate-700">Parent Mobile Number *</label>
                   <input
-                    type="text"
+                    type="tel"
                     required
                     value={formData.parentPhone}
-                    onChange={(e) => setFormData({ ...formData, parentPhone: e.target.value })}
-                    className="w-full mt-1 p-2 border border-slate-300 rounded-lg"
-                    placeholder="+91 98123 45678"
+                    onChange={(e) => {
+                      setFormData({ ...formData, parentPhone: e.target.value });
+                      if (formErrors.parentPhone) setFormErrors((p) => ({ ...p, parentPhone: '' }));
+                    }}
+                    className={`w-full mt-1 p-2 border rounded-lg ${formErrors.parentPhone ? 'border-rose-400 bg-rose-50/40' : 'border-slate-300'}`}
+                    placeholder="9876543210"
                   />
+                  {formErrors.parentPhone && <p className="text-[11px] text-rose-600 mt-1 font-medium">{formErrors.parentPhone}</p>}
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="font-semibold text-slate-700">Gender</label>
                   <select
@@ -506,16 +652,55 @@ export default function AdminStudentsPage() {
                     placeholder="O+"
                   />
                 </div>
-                <div>
-                  <label className="font-semibold text-slate-700">Temporary Password</label>
-                  <input
-                    type="text"
-                    value={formData.password}
-                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    className="w-full mt-1 p-2 border border-slate-300 rounded-lg"
-                    placeholder="password123"
-                  />
+              </div>
+
+              {/* Create Student Password Section */}
+              <div className="p-3.5 bg-emerald-50/70 rounded-xl border border-emerald-200">
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="font-bold text-emerald-950 flex items-center gap-1.5">
+                    <Key className="w-3.5 h-3.5 text-emerald-700" />
+                    <span>Create Student Login Password *</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormData({ ...formData, password: generateStrongPassword('STD') });
+                      if (formErrors.password) setFormErrors((p) => ({ ...p, password: '' }));
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-emerald-300 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 transition"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    <span>Generate</span>
+                  </button>
                 </div>
+                <div className="relative">
+                  <input
+                    type={showAddPassword ? 'text' : 'password'}
+                    required
+                    value={formData.password}
+                    onChange={(e) => {
+                      setFormData({ ...formData, password: e.target.value });
+                      if (formErrors.password) setFormErrors((p) => ({ ...p, password: '' }));
+                    }}
+                    className={`w-full p-2 pr-9 border rounded-lg bg-white font-mono ${formErrors.password ? 'border-rose-400' : 'border-emerald-300'}`}
+                    placeholder="Min 6 characters (e.g. STD@2026)"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowAddPassword((v) => !v)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                    aria-label="Toggle password visibility"
+                  >
+                    {showAddPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                {formErrors.password ? (
+                  <p className="text-[11px] text-rose-600 mt-1 font-medium">{formErrors.password}</p>
+                ) : (
+                  <p className="text-[10px] text-emerald-800 mt-1">
+                    Student is password se /login par sign in kar sakte hain (min 6 characters).
+                  </p>
+                )}
               </div>
 
               <div className="pt-4 border-t border-slate-200 flex justify-end gap-2">
@@ -528,9 +713,10 @@ export default function AdminStudentsPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg"
+                  disabled={submitting}
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg disabled:opacity-50"
                 >
-                  Confirm Registration
+                  {submitting ? 'Enrolling...' : 'Confirm Registration'}
                 </button>
               </div>
             </form>
@@ -552,7 +738,14 @@ export default function AdminStudentsPage() {
               </button>
             </div>
 
-            <form onSubmit={handleEditSubmit} className="space-y-4 mt-4 text-xs">
+            <form onSubmit={handleEditSubmit} noValidate className="space-y-4 mt-4 text-xs">
+              {submitError && (
+                <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                  <span className="font-semibold">{submitError}</span>
+                </div>
+              )}
+
               <div className="flex flex-col items-center justify-center py-2 px-3 bg-slate-50 rounded-xl border border-dashed border-slate-200">
                 <AvatarUploader
                   currentAvatar={selectedStudent?.user?.avatar}
@@ -570,36 +763,47 @@ export default function AdminStudentsPage() {
                 <span className="text-[11px] text-slate-500 font-medium mt-1">Super Admin: Change Student Profile Picture</span>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="font-semibold text-slate-700">Full Name</label>
+                  <label className="font-semibold text-slate-700">Full Name *</label>
                   <input
                     type="text"
                     required
                     value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full mt-1 p-2 border border-slate-300 rounded-lg"
+                    onChange={(e) => {
+                      setFormData({ ...formData, name: e.target.value });
+                      if (formErrors.name) setFormErrors((p) => ({ ...p, name: '' }));
+                    }}
+                    className={`w-full mt-1 p-2 border rounded-lg ${formErrors.name ? 'border-rose-400 bg-rose-50/40' : 'border-slate-300'}`}
                   />
+                  {formErrors.name && <p className="text-[11px] text-rose-600 mt-1 font-medium">{formErrors.name}</p>}
                 </div>
                 <div>
-                  <label className="font-semibold text-slate-700">Email Address</label>
+                  <label className="font-semibold text-slate-700">Email Address *</label>
                   <input
                     type="email"
                     required
                     value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="w-full mt-1 p-2 border border-slate-300 rounded-lg"
+                    onChange={(e) => {
+                      setFormData({ ...formData, email: e.target.value });
+                      if (formErrors.email) setFormErrors((p) => ({ ...p, email: '' }));
+                    }}
+                    className={`w-full mt-1 p-2 border rounded-lg ${formErrors.email ? 'border-rose-400 bg-rose-50/40' : 'border-slate-300'}`}
                   />
+                  {formErrors.email && <p className="text-[11px] text-rose-600 mt-1 font-medium">{formErrors.email}</p>}
                 </div>
               </div>
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="font-semibold text-slate-700">Class</label>
+                  <label className="font-semibold text-slate-700">Class *</label>
                   <select
                     value={formData.classId}
-                    onChange={(e) => setFormData({ ...formData, classId: e.target.value })}
-                    className="w-full mt-1 p-2 border border-slate-300 rounded-lg"
+                    onChange={(e) => {
+                      setFormData({ ...formData, classId: e.target.value });
+                      if (formErrors.classId) setFormErrors((p) => ({ ...p, classId: '' }));
+                    }}
+                    className={`w-full mt-1 p-2 border rounded-lg ${formErrors.classId ? 'border-rose-400 bg-rose-50/40' : 'border-slate-300'}`}
                   >
                     {classes.map((c) => (
                       <option key={c._id} value={c._id}>
@@ -607,63 +811,111 @@ export default function AdminStudentsPage() {
                       </option>
                     ))}
                   </select>
+                  {formErrors.classId && <p className="text-[11px] text-rose-600 mt-1 font-medium">{formErrors.classId}</p>}
                 </div>
                 <div>
-                  <label className="font-semibold text-slate-700">Section</label>
+                  <label className="font-semibold text-slate-700">Section *</label>
                   <input
                     type="text"
                     value={formData.section}
-                    onChange={(e) => setFormData({ ...formData, section: e.target.value })}
-                    className="w-full mt-1 p-2 border border-slate-300 rounded-lg"
+                    onChange={(e) => {
+                      setFormData({ ...formData, section: e.target.value.toUpperCase() });
+                      if (formErrors.section) setFormErrors((p) => ({ ...p, section: '' }));
+                    }}
+                    className={`w-full mt-1 p-2 border rounded-lg uppercase ${formErrors.section ? 'border-rose-400 bg-rose-50/40' : 'border-slate-300'}`}
                   />
+                  {formErrors.section && <p className="text-[11px] text-rose-600 mt-1 font-medium">{formErrors.section}</p>}
                 </div>
                 <div>
-                  <label className="font-semibold text-slate-700">Roll Number</label>
+                  <label className="font-semibold text-slate-700">Roll Number *</label>
                   <input
                     type="text"
                     value={formData.rollNumber}
-                    onChange={(e) => setFormData({ ...formData, rollNumber: e.target.value })}
-                    className="w-full mt-1 p-2 border border-slate-300 rounded-lg"
+                    onChange={(e) => {
+                      setFormData({ ...formData, rollNumber: e.target.value });
+                      if (formErrors.rollNumber) setFormErrors((p) => ({ ...p, rollNumber: '' }));
+                    }}
+                    className={`w-full mt-1 p-2 border rounded-lg ${formErrors.rollNumber ? 'border-rose-400 bg-rose-50/40' : 'border-slate-300'}`}
                   />
+                  {formErrors.rollNumber && <p className="text-[11px] text-rose-600 mt-1 font-medium">{formErrors.rollNumber}</p>}
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="font-semibold text-slate-700">Parent Name</label>
+                  <label className="font-semibold text-slate-700">Parent Name *</label>
                   <input
                     type="text"
                     value={formData.parentName}
-                    onChange={(e) => setFormData({ ...formData, parentName: e.target.value })}
-                    className="w-full mt-1 p-2 border border-slate-300 rounded-lg"
+                    onChange={(e) => {
+                      setFormData({ ...formData, parentName: e.target.value });
+                      if (formErrors.parentName) setFormErrors((p) => ({ ...p, parentName: '' }));
+                    }}
+                    className={`w-full mt-1 p-2 border rounded-lg ${formErrors.parentName ? 'border-rose-400 bg-rose-50/40' : 'border-slate-300'}`}
                   />
+                  {formErrors.parentName && <p className="text-[11px] text-rose-600 mt-1 font-medium">{formErrors.parentName}</p>}
                 </div>
                 <div>
-                  <label className="font-semibold text-slate-700">Parent Phone</label>
+                  <label className="font-semibold text-slate-700">Parent Mobile Number</label>
                   <input
-                    type="text"
+                    type="tel"
                     value={formData.parentPhone}
-                    onChange={(e) => setFormData({ ...formData, parentPhone: e.target.value })}
-                    className="w-full mt-1 p-2 border border-slate-300 rounded-lg"
+                    onChange={(e) => {
+                      setFormData({ ...formData, parentPhone: e.target.value });
+                      if (formErrors.parentPhone) setFormErrors((p) => ({ ...p, parentPhone: '' }));
+                    }}
+                    className={`w-full mt-1 p-2 border rounded-lg ${formErrors.parentPhone ? 'border-rose-400 bg-rose-50/40' : 'border-slate-300'}`}
                   />
+                  {formErrors.parentPhone && <p className="text-[11px] text-rose-600 mt-1 font-medium">{formErrors.parentPhone}</p>}
                 </div>
               </div>
 
-              {/* Password Reset Field */}
-              <div className="p-3 bg-amber-50/80 rounded-xl border border-amber-200">
-                <label className="font-bold text-amber-900 block text-xs mb-1">
-                  Reset Student Password (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={formData.password}
-                  onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                  placeholder="Enter new password, or leave blank to keep current password"
-                  className="w-full p-2 border border-amber-300 rounded-lg text-xs bg-white text-slate-900 placeholder:text-slate-400"
-                />
-                <span className="text-[10px] text-amber-800 mt-1 block">
-                  Agar student apna password bhool jaye, to yaha naya password likh kar &quot;Save Changes&quot; karein.
-                </span>
+              {/* Password Update / Reset Field */}
+              <div className="p-3.5 bg-amber-50/80 rounded-xl border border-amber-200">
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="font-bold text-amber-950 text-xs flex items-center gap-1.5">
+                    <Key className="w-3.5 h-3.5 text-amber-700" />
+                    <span>Update / Reset Student Password (Optional)</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormData({ ...formData, password: generateStrongPassword('STD') });
+                      if (formErrors.password) setFormErrors((p) => ({ ...p, password: '' }));
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-[11px] font-bold text-amber-900 hover:bg-amber-100 transition"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    <span>Generate</span>
+                  </button>
+                </div>
+                <div className="relative">
+                  <input
+                    type={showEditPassword ? 'text' : 'password'}
+                    value={formData.password}
+                    onChange={(e) => {
+                      setFormData({ ...formData, password: e.target.value });
+                      if (formErrors.password) setFormErrors((p) => ({ ...p, password: '' }));
+                    }}
+                    placeholder="Enter new password (min 6 chars) or leave blank to keep current"
+                    className={`w-full p-2 pr-9 border rounded-lg text-xs bg-white font-mono text-slate-900 placeholder:font-sans placeholder:text-slate-400 ${formErrors.password ? 'border-rose-400' : 'border-amber-300'}`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowEditPassword((v) => !v)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                    aria-label="Toggle password visibility"
+                  >
+                    {showEditPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                {formErrors.password ? (
+                  <p className="text-[11px] text-rose-600 mt-1 font-medium">{formErrors.password}</p>
+                ) : (
+                  <span className="text-[10px] text-amber-800 mt-1 block">
+                    Naya password likh kar &quot;Save Changes&quot; karne par updated credentials copy popup mil jayega.
+                  </span>
+                )}
               </div>
 
               <div className="pt-4 border-t border-slate-200 flex justify-end gap-2">
@@ -676,9 +928,10 @@ export default function AdminStudentsPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg"
+                  disabled={submitting}
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg disabled:opacity-50"
                 >
-                  Save Changes
+                  {submitting ? 'Saving...' : 'Save Changes'}
                 </button>
               </div>
             </form>
@@ -784,8 +1037,16 @@ export default function AdminStudentsPage() {
                   <CheckCircle2 className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="font-black text-base text-slate-900">Student Enrolled Successfully!</h3>
-                  <p className="text-xs text-slate-500">Student login credentials generated</p>
+                  <h3 className="font-black text-base text-slate-900">
+                    {createdCredentials.isPasswordReset
+                      ? 'Student Password Updated!'
+                      : 'Student Enrolled Successfully!'}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {createdCredentials.isPasswordReset
+                      ? 'Updated login credentials ready to share'
+                      : 'Student login credentials generated'}
+                  </p>
                 </div>
               </div>
               <button
