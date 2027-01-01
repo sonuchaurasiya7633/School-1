@@ -43,29 +43,6 @@
       "purpose": "maskable"
     }
   ],
-  "screenshots": [
-    {
-      "src": "/playstore/screenshot-mobile-1.png",
-      "sizes": "540x960",
-      "type": "image/png",
-      "form_factor": "narrow",
-      "label": "Student Portal — Attendance, Homework, Lectures & Exam Results"
-    },
-    {
-      "src": "/playstore/screenshot-mobile-2.png",
-      "sizes": "540x960",
-      "type": "image/png",
-      "form_factor": "narrow",
-      "label": "Teacher Console — Daily Attendance, Marks Entry & Schedule"
-    },
-    {
-      "src": "/playstore/screenshot-desktop-1.png",
-      "sizes": "1280x720",
-      "type": "image/png",
-      "form_factor": "wide",
-      "label": "Success Point School Official Digital Campus App"
-    }
-  ],
   "shortcuts": [
     {
       "name": "Student Portal",
