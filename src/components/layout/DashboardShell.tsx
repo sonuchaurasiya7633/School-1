@@ -8,16 +8,16 @@ import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { UserRole } from '@/types';
 import {
-  LayoutDashboard,
+  Home,
   GraduationCap,
   BookOpen,
   CalendarCheck,
   Award,
   BookCheck,
-  Video,
   UserCheck,
+  User,
   Menu,
-  Sparkles,
+  type LucideIcon,
 } from 'lucide-react';
 
 interface DashboardShellProps {
@@ -74,28 +74,64 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
     );
   }
 
-  // Quick mobile navigation dock items based on role (matching the reference mobile app UI)
-  const mobileNavItems =
+  type MobileNavItem = {
+    name: string;
+    href?: string;
+    icon: LucideIcon;
+    isCenter?: boolean;
+    isMenuTrigger?: boolean;
+  };
+
+  // Native-app 5-tab mobile bottom navigation with elevated center action button
+  const mobileNavItems: MobileNavItem[] =
     user.role === 'admin'
       ? [
-          { name: 'Home', href: '/admin/dashboard', icon: LayoutDashboard },
+          { name: 'Home', href: '/admin/dashboard', icon: Home },
           { name: 'Students', href: '/admin/students', icon: GraduationCap },
+          { name: 'Classes', href: '/admin/classes', icon: BookOpen, isCenter: true },
           { name: 'Faculty', href: '/admin/teachers', icon: UserCheck },
-          { name: 'Classes', href: '/admin/classes', icon: BookOpen },
+          { name: 'Menu', icon: Menu, isMenuTrigger: true },
         ]
       : user.role === 'teacher'
       ? [
-          { name: 'Home', href: '/teacher/dashboard', icon: LayoutDashboard },
-          { name: 'Attendance', href: '/teacher/attendance', icon: CalendarCheck },
+          { name: 'Home', href: '/teacher/dashboard', icon: Home },
           { name: 'Homework', href: '/teacher/homework', icon: BookCheck },
-          { name: 'Lectures', href: '/teacher/lectures', icon: Video },
+          { name: 'Attendance', href: '/teacher/attendance', icon: CalendarCheck, isCenter: true },
+          { name: 'Marks', href: '/teacher/marks', icon: Award },
+          { name: 'Account', href: '/teacher/profile', icon: User },
         ]
       : [
-          { name: 'Home', href: '/student/dashboard', icon: LayoutDashboard },
-          { name: 'Homework', href: '/student/homework', icon: BookCheck },
-          { name: 'Lectures', href: '/student/lectures', icon: Video },
+          { name: 'Home', href: '/student/dashboard', icon: Home },
+          { name: 'Attendance', href: '/student/attendance', icon: CalendarCheck },
+          { name: 'Homework', href: '/student/homework', icon: BookCheck, isCenter: true },
           { name: 'Results', href: '/student/results', icon: Award },
+          { name: 'Account', href: '/student/profile', icon: User },
         ];
+
+  const navAccent =
+    user.role === 'admin'
+      ? {
+          activeText: 'text-purple-700',
+          indicatorBg: 'bg-purple-700',
+          fabBg: 'bg-gradient-to-br from-purple-700 to-indigo-600',
+          fabShadow: 'shadow-[0_10px_24px_rgba(109,40,217,0.38)]',
+          bottomStrip: 'bg-purple-700',
+        }
+      : user.role === 'teacher'
+      ? {
+          activeText: 'text-[#0F2942]',
+          indicatorBg: 'bg-[#1D4ED8]',
+          fabBg: 'bg-gradient-to-br from-[#0F2942] to-blue-600',
+          fabShadow: 'shadow-[0_10px_24px_rgba(29,78,216,0.38)]',
+          bottomStrip: 'bg-[#0F2942]',
+        }
+      : {
+          activeText: 'text-[#214F39]',
+          indicatorBg: 'bg-[#214F39]',
+          fabBg: 'bg-gradient-to-br from-[#214F39] to-emerald-600',
+          fabShadow: 'shadow-[0_10px_24px_rgba(33,79,57,0.40)]',
+          bottomStrip: 'bg-[#214F39]',
+        };
 
   return (
     <div className="flex h-screen bg-gradient-to-br from-[#faf8f5] via-[#f1f5f9] to-[#f5f3ff] font-sans antialiased text-slate-800 overflow-hidden relative selection:bg-emerald-600 selection:text-white">
@@ -134,41 +170,94 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
           <div className="max-w-7xl mx-auto space-y-6">{children}</div>
         </main>
 
-        {/* Floating Mobile Dock Bar (like in all 3 reference images) */}
-        <div
-          className="md:hidden fixed bottom-3 inset-x-3 z-40 max-w-md mx-auto pointer-events-none"
-          style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
-        >
-          <nav className="pointer-events-auto bg-white/90 backdrop-blur-2xl border border-white/80 shadow-[0_12px_40px_rgba(0,0,0,0.12)] rounded-full px-2.5 py-1.5 flex items-center justify-around">
-            {mobileNavItems.map((item) => {
-              const isActive = pathname === item.href;
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`flex flex-col items-center justify-center py-1 px-3 rounded-full transition-all duration-300 ${
-                    isActive
-                      ? 'bg-slate-900 text-white shadow-sm'
-                      : 'text-slate-500 hover:text-slate-900'
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                  <span className="text-[10px] font-bold mt-0.5 tracking-tight">{item.name}</span>
-                </Link>
-              );
-            })}
+        {/* Native Mobile Bottom Navigation Bar with Elevated Center Action Button */}
+        <div className="md:hidden fixed bottom-0 inset-x-0 z-40 select-none">
+          <nav
+            aria-label="Mobile Primary Navigation"
+            className="bg-white border-t border-slate-200/80 shadow-[0_-8px_28px_rgba(15,23,42,0.09)] px-1.5 pt-1.5 pb-2"
+          >
+            <div className="grid grid-cols-5 items-end max-w-lg mx-auto">
+              {mobileNavItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = item.href ? pathname === item.href : false;
 
-            {/* Menu Drawer Toggle Pill */}
-            <button
-              onClick={() => setMobileMenuOpen(true)}
-              className="flex flex-col items-center justify-center py-1 px-3 rounded-full text-slate-500 hover:text-slate-900 transition-all"
-              aria-label="Open full menu"
-            >
-              <Menu className="w-4 h-4" />
-              <span className="text-[10px] font-bold mt-0.5 tracking-tight">Menu</span>
-            </button>
+                if (item.isCenter && item.href) {
+                  return (
+                    <Link
+                      key={item.name}
+                      href={item.href}
+                      className="flex flex-col items-center justify-end -mt-7 group"
+                    >
+                      <span
+                        className={`relative w-14 h-14 rounded-full flex items-center justify-center text-white ring-[5px] ring-white transition-transform duration-200 active:scale-95 ${navAccent.fabBg} ${navAccent.fabShadow} ${
+                          isActive ? 'scale-105' : 'group-hover:scale-105'
+                        }`}
+                      >
+                        <Icon className="w-6 h-6 text-white" strokeWidth={2.2} />
+                      </span>
+                      <span
+                        className={`text-[11px] mt-1 tracking-tight leading-none ${
+                          isActive
+                            ? `font-extrabold ${navAccent.activeText}`
+                            : 'font-bold text-slate-600'
+                        }`}
+                      >
+                        {item.name}
+                      </span>
+                    </Link>
+                  );
+                }
+
+                if (item.isMenuTrigger) {
+                  return (
+                    <button
+                      key={item.name}
+                      type="button"
+                      onClick={() => setMobileMenuOpen(true)}
+                      aria-label="Open full navigation menu"
+                      className="flex flex-col items-center justify-center pt-1.5 pb-0.5 text-slate-500 hover:text-slate-900 transition-colors active:scale-95"
+                    >
+                      <span className="h-[3px] w-7 rounded-full mb-1.5 bg-transparent" />
+                      <Icon className="w-5 h-5" strokeWidth={1.9} />
+                      <span className="text-[11px] font-semibold mt-1 tracking-tight leading-none">
+                        {item.name}
+                      </span>
+                    </button>
+                  );
+                }
+
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href!}
+                    className={`flex flex-col items-center justify-center pt-1 pb-0.5 transition-colors active:scale-95 ${
+                      isActive ? navAccent.activeText : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    <span
+                      className={`h-[3px] w-7 rounded-full mb-1.5 transition-all duration-200 ${
+                        isActive ? navAccent.indicatorBg : 'bg-transparent'
+                      }`}
+                    />
+                    <Icon className="w-5 h-5" strokeWidth={isActive ? 2.4 : 1.8} />
+                    <span
+                      className={`text-[11px] mt-1 tracking-tight leading-none ${
+                        isActive ? 'font-extrabold' : 'font-semibold'
+                      }`}
+                    >
+                      {item.name}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
           </nav>
+
+          {/* Branded Native Bottom Safe-Area Accent Strip */}
+          <div
+            className={`w-full ${navAccent.bottomStrip}`}
+            style={{ height: 'max(6px, env(safe-area-inset-bottom))' }}
+          />
         </div>
       </div>
     </div>
