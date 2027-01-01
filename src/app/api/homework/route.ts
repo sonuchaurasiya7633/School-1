@@ -20,7 +20,9 @@ export async function GET(req: NextRequest) {
 
     // If Student: find only homework for their class
     if (auth.user.role === 'student') {
-      const studentProfile = await StudentProfile.findOne({ user: auth.user.id });
+      const studentProfile = await StudentProfile.findOne({ user: auth.user.id })
+        .select('class')
+        .lean();
       if (!studentProfile) {
         return NextResponse.json({ success: true, homework: [] });
       }
@@ -40,7 +42,8 @@ export async function GET(req: NextRequest) {
       .populate('subject', 'name code')
       .populate('teacher', 'name email')
       .populate('submissions.student', 'name userId avatar')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
 
     return NextResponse.json({ success: true, homework: homeworkList, homeworks: homeworkList });
   } catch (err: any) {

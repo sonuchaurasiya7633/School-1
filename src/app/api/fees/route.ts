@@ -28,7 +28,8 @@ export async function GET(req: NextRequest) {
       .populate('student', 'name userId email phone')
       .populate('class', 'name grade tuitionFee')
       .populate('payments.collectedBy', 'name')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
 
     return NextResponse.json({ success: true, fees });
   } catch (err: any) {

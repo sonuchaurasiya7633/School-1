@@ -16,20 +16,33 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: false, message: auth.message }, { status: 403 });
     }
 
-    const [totalStudents, totalTeachers, allClasses, totalSubjects] = await Promise.all([
+    const today = new Date().toISOString().split('T')[0];
+
+    const [
+      totalStudents,
+      totalTeachers,
+      allClasses,
+      totalSubjects,
+      attendanceRecords,
+      feeRecords,
+      recentNotices,
+    ] = await Promise.all([
       User.countDocuments({ role: 'student', isActive: true }),
       User.countDocuments({ role: 'teacher', isActive: true }),
       SchoolClass.find().select('sections').lean(),
       Subject.countDocuments(),
+      Attendance.find({ date: today }).select('records.status').lean(),
+      Fee.find().select('totalAmount paidAmount dueAmount payments').lean(),
+      Notice.find()
+        .populate('author', 'name role')
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .lean(),
     ]);
 
     const totalClasses = allClasses.length;
     const totalSections = allClasses.reduce((acc, c) => acc + (c.sections?.length || 1), 0);
 
-    // Today's attendance summary
-    const today = new Date().toISOString().split('T')[0];
-    const attendanceRecords = await Attendance.find({ date: today });
-    
     let totalPresent = 0;
     let totalAbsent = 0;
     let totalLate = 0;
@@ -46,8 +59,6 @@ export async function GET(req: NextRequest) {
 
     const attendanceRate = totalMarked > 0 ? Math.round((totalPresent / totalMarked) * 100) : 0;
 
-    // Fees summary
-    const feeRecords = await Fee.find();
     let totalFees = 0;
     let collectedFees = 0;
     let pendingFees = 0;
@@ -58,16 +69,10 @@ export async function GET(req: NextRequest) {
       pendingFees += fee.dueAmount || 0;
     });
 
-    // Recent Notices
-    const recentNotices = await Notice.find()
-      .populate('author', 'name role')
-      .sort({ createdAt: -1 })
-      .limit(5);
-
     // Recent Payments
     const recentPayments: any[] = [];
     feeRecords.forEach((fee) => {
-      fee.payments.forEach((p: any) => {
+      fee.payments?.forEach((p: any) => {
         recentPayments.push({
           receiptNumber: p.receiptNumber,
           amount: p.amount,

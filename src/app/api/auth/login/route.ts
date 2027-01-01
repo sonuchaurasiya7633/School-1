@@ -10,12 +10,6 @@ export async function POST(req: NextRequest) {
   try {
     await connectToDatabase();
 
-    // Auto-seed if database is empty on first run
-    const count = await User.countDocuments();
-    if (count === 0) {
-      await seedDatabase();
-    }
-
     const body = await req.json();
     const rawIdentifier = body.identifier || body.userId || body.email || body.username;
     const password = body.password;
@@ -35,7 +29,18 @@ export async function POST(req: NextRequest) {
         { email: trimmedIdentifier },
         { userId: { $regex: new RegExp(`^${trimmedIdentifier}$`, 'i') } },
       ],
-    });
+    }).lean();
+
+    // Auto-seed ONLY if user wasn't found AND database is genuinely empty
+    if (!user && (await User.estimatedDocumentCount()) === 0) {
+      await seedDatabase();
+      user = await User.findOne({
+        $or: [
+          { email: trimmedIdentifier },
+          { userId: { $regex: new RegExp(`^${trimmedIdentifier}$`, 'i') } },
+        ],
+      }).lean();
+    }
 
     // Flexible fallback: if user typed 'STU001' instead of 'STD001' or vice versa
     if (!user && (trimmedIdentifier.startsWith('stu') || trimmedIdentifier.startsWith('std'))) {
@@ -44,7 +49,7 @@ export async function POST(req: NextRequest) {
         : trimmedIdentifier.replace(/^std/, 'stu');
       user = await User.findOne({
         userId: { $regex: new RegExp(`^${altId}$`, 'i') },
-      });
+      }).lean();
     }
 
     if (!user) {
@@ -107,11 +112,14 @@ export async function POST(req: NextRequest) {
     // Fetch related profile if teacher or student
     let profileData: any = null;
     if (user.role === 'student') {
-      profileData = await StudentProfile.findOne({ user: user._id }).populate('class');
+      profileData = await StudentProfile.findOne({ user: user._id })
+        .populate('class', 'name grade sections')
+        .lean();
     } else if (user.role === 'teacher') {
       profileData = await TeacherProfile.findOne({ user: user._id })
-        .populate('assignedClasses.class')
-        .populate('assignedClasses.subject');
+        .populate('assignedClasses.class', 'name grade sections')
+        .populate('assignedClasses.subject', 'name code')
+        .lean();
     }
 
     const response = NextResponse.json({

@@ -16,15 +16,16 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: false, message: auth.message }, { status: 403 });
     }
 
-    const classes = await SchoolClass.find()
-      .populate('classTeacher', 'name email userId')
-      .populate('sectionClassTeachers.teacher', 'name email userId')
-      .sort({ grade: 1 })
-      .lean();
-
-    // Attach student enrollment count per class
-    const studentCounts = await StudentProfile.aggregate([
-      { $group: { _id: { class: '$class', section: '$section' }, count: { $sum: 1 } } },
+    // Run class listing and student enrollment aggregation in parallel
+    const [classes, studentCounts] = await Promise.all([
+      SchoolClass.find()
+        .populate('classTeacher', 'name email userId')
+        .populate('sectionClassTeachers.teacher', 'name email userId')
+        .sort({ grade: 1 })
+        .lean(),
+      StudentProfile.aggregate([
+        { $group: { _id: { class: '$class', section: '$section' }, count: { $sum: 1 } } },
+      ]),
     ]);
 
     const countMap: { [classId: string]: { total: number; bySection: { [section: string]: number } } } = {};

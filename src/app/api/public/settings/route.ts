@@ -7,9 +7,9 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   try {
     await connectToDatabase();
-    let settings = await SchoolSetting.findOne();
+    let settings: any = await SchoolSetting.findOne().lean();
     if (!settings) {
-      settings = await SchoolSetting.create({
+      const created = await SchoolSetting.create({
         schoolName: 'Success Point School',
         tagline: 'Best Education, Good Results.',
         code: 'SPS',
@@ -33,11 +33,19 @@ export async function GET() {
           'Welcome to the digital learning campus of Success Point School (S.P.S.). We provide state-of-the-art classroom education, recorded video lectures, continuous evaluation, and dedicated student care.',
         footer: DEFAULT_FOOTER_SETTINGS,
       });
+      settings = created.toObject();
     } else if (!settings.footer) {
       settings.footer = DEFAULT_FOOTER_SETTINGS;
     }
 
-    return NextResponse.json({ success: true, settings });
+    return NextResponse.json(
+      { success: true, settings },
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+        },
+      }
+    );
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err.message }, { status: 500 });
   }

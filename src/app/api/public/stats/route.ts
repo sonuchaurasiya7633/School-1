@@ -18,16 +18,23 @@ export async function GET(req: NextRequest) {
       Exam.countDocuments({ isPublished: true }),
     ]);
 
-    return NextResponse.json({
-      success: true,
-      stats: {
-        students: studentCount || 500,
-        teachers: teacherCount || 35,
-        classes: classCount || 12,
-        publishedExams: examCount || 4,
-        passPercentage: 99.4,
+    return NextResponse.json(
+      {
+        success: true,
+        stats: {
+          students: studentCount || 500,
+          teachers: teacherCount || 35,
+          classes: classCount || 12,
+          publishedExams: examCount || 4,
+          passPercentage: 99.4,
+        },
       },
-    });
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=600',
+        },
+      }
+    );
   } catch (err: any) {
     return NextResponse.json({
       success: true,

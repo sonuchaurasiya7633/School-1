@@ -34,6 +34,8 @@ const AttendanceSchema = new Schema<IAttendanceDocument>(
 );
 
 AttendanceSchema.index({ date: 1, class: 1, section: 1 }, { unique: true });
+AttendanceSchema.index({ class: 1, section: 1, date: 1 });
+AttendanceSchema.index({ 'records.student': 1, date: -1 });
 
 const Attendance: Model<IAttendanceDocument> =
   mongoose.models.Attendance || mongoose.model<IAttendanceDocument>('Attendance', AttendanceSchema);

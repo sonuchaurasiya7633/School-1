@@ -27,6 +27,8 @@ const StudentProfileSchema = new Schema<IStudentProfileDocument>(
   { timestamps: true }
 );
 
+StudentProfileSchema.index({ class: 1, section: 1, rollNumber: 1 });
+
 const StudentProfile: Model<IStudentProfileDocument> =
   mongoose.models.StudentProfile || mongoose.model<IStudentProfileDocument>('StudentProfile', StudentProfileSchema);
 

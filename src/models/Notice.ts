@@ -23,6 +23,8 @@ const NoticeSchema = new Schema<INoticeDocument>(
   { timestamps: true }
 );
 
+NoticeSchema.index({ targetRole: 1, isPinned: -1, createdAt: -1 });
+
 const Notice: Model<INoticeDocument> =
   mongoose.models.Notice || mongoose.model<INoticeDocument>('Notice', NoticeSchema);
 

@@ -25,7 +25,8 @@ export async function GET(req: NextRequest) {
     const subjects = await Subject.find(filter)
       .populate('classes', 'name grade')
       .populate('teachers', 'name email userId')
-      .sort({ name: 1 });
+      .sort({ name: 1 })
+      .lean();
 
     return NextResponse.json({ success: true, subjects });
   } catch (err: any) {

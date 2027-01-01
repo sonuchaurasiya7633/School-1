@@ -16,18 +16,21 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: false, message: 'Not authenticated' }, { status: 401 });
     }
 
-    const user = await User.findById(tokenUser.id).select('-password');
+    const user = await User.findById(tokenUser.id).select('-password').lean();
     if (!user || !user.isActive) {
       return NextResponse.json({ success: false, message: 'User not found or inactive' }, { status: 404 });
     }
 
     let profile: any = null;
     if (user.role === 'student') {
-      profile = await StudentProfile.findOne({ user: user._id }).populate('class');
+      profile = await StudentProfile.findOne({ user: user._id })
+        .populate('class', 'name grade sections')
+        .lean();
     } else if (user.role === 'teacher') {
       profile = await TeacherProfile.findOne({ user: user._id })
-        .populate('assignedClasses.class')
-        .populate('assignedClasses.subject');
+        .populate('assignedClasses.class', 'name grade sections')
+        .populate('assignedClasses.subject', 'name code')
+        .lean();
     }
 
     const rawToken =

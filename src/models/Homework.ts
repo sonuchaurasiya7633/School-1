@@ -45,6 +45,9 @@ const HomeworkSchema = new Schema<IHomeworkDocument>(
   { timestamps: true }
 );
 
+HomeworkSchema.index({ class: 1, createdAt: -1 });
+HomeworkSchema.index({ teacher: 1, createdAt: -1 });
+
 const Homework: Model<IHomeworkDocument> =
   mongoose.models.Homework || mongoose.model<IHomeworkDocument>('Homework', HomeworkSchema);
 

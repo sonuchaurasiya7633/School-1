@@ -3,6 +3,7 @@
 import React from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { InstallAppButton } from '@/components/pwa/InstallAppButton';
+import { clearApiCache } from '@/lib/api';
 import { Menu, Calendar, RefreshCw, Sparkles } from 'lucide-react';
 
 interface HeaderProps {
@@ -51,7 +52,10 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle, onOpenMobileMen
 
         {onRefresh && (
           <button
-            onClick={onRefresh}
+            onClick={() => {
+              clearApiCache();
+              onRefresh();
+            }}
             title="Refresh Live Data"
             className="p-2 sm:px-3 sm:py-2 text-slate-600 hover:text-emerald-700 bg-white/80 hover:bg-white rounded-full transition-all duration-200 border border-slate-200/80 shadow-2xs flex items-center gap-1.5 text-xs font-semibold"
           >

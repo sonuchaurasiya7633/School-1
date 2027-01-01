@@ -47,18 +47,25 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: false, message: auth.message }, { status: 403 });
     }
 
-    // Reconcile and synchronize all faculty directory assignments with teacher profiles
-    await reconcileAllFacultyWithTeachers();
+    // Only run heavy faculty reconciliation when explicitly requested via ?sync=true
+    const { searchParams } = new URL(req.url);
+    if (searchParams.get('sync') === 'true') {
+      await reconcileAllFacultyWithTeachers();
+    }
 
-    const teachers = await TeacherProfile.find()
-      .populate('user', '-password')
-      .populate('assignedClasses.class')
-      .populate('assignedClasses.subject')
-      .sort({ createdAt: -1 })
-      .lean();
+    // Fetch teachers, class teacher mappings, and timetable workload in parallel
+    const [teachers, classes, allTimetables] = await Promise.all([
+      TeacherProfile.find()
+        .populate('user', '-password')
+        .populate('assignedClasses.class', 'name grade sections')
+        .populate('assignedClasses.subject', 'name code')
+        .sort({ createdAt: -1 })
+        .lean(),
+      SchoolClass.find().select('name grade classTeacher sectionClassTeachers').lean(),
+      Timetable.find({ day: { $ne: 'Saturday' } }).select('day periods.teacher periods.isBreak').lean(),
+    ]);
 
-    // 1. Fetch Class Teacher assignments
-    const classes = await SchoolClass.find().select('name grade classTeacher sectionClassTeachers').lean();
+    // 1. Build Class Teacher assignments map
     const classTeacherMap: { [teacherUserId: string]: string[] } = {};
 
     classes.forEach((c) => {
@@ -79,13 +86,9 @@ export async function GET(req: NextRequest) {
     });
 
     // 2. Compute weekly teaching periods from Timetable
-    const allTimetables = await Timetable.find().select('day periods').lean();
     const periodsCountMap: { [teacherUserId: string]: number } = {};
 
     allTimetables.forEach((tt) => {
-      // Exclude Saturday (fixed weekly holiday OFF)
-      if (tt.day === 'Saturday') return;
-
       tt.periods?.forEach((p) => {
         if (p.teacher && !p.isBreak) {
           const tId = String(p.teacher);

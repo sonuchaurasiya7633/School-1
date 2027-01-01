@@ -50,14 +50,17 @@ export async function GET(req: NextRequest) {
     if (auth.user.role === 'student') {
       const student = await StudentProfile.findOne({ user: auth.user.id })
         .populate('user', '-password')
-        .populate('class');
+        .populate('class', 'name grade sections')
+        .lean();
       return NextResponse.json({ success: true, students: student ? [student] : [] });
     }
 
     // If teacher, filter to students in teacher's assigned classes
     let allowedClassIds: any[] = [];
     if (auth.user.role === 'teacher') {
-      const teacherProf = await TeacherProfile.findOne({ user: auth.user.id });
+      const teacherProf = await TeacherProfile.findOne({ user: auth.user.id })
+        .select('assignedClasses.class')
+        .lean();
       if (teacherProf) {
         allowedClassIds = teacherProf.assignedClasses.map((ac) => ac.class);
       }
@@ -76,8 +79,9 @@ export async function GET(req: NextRequest) {
 
     let students = await StudentProfile.find(filter)
       .populate('user', '-password')
-      .populate('class')
-      .sort({ rollNumber: 1 });
+      .populate('class', 'name grade sections')
+      .sort({ rollNumber: 1 })
+      .lean();
 
     if (search) {
       const q = search.toLowerCase();

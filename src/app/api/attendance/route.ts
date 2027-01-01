@@ -26,20 +26,21 @@ export async function GET(req: NextRequest) {
     if (mode === 'monthly_report' && classId) {
       const monthPrefix = month || new Date().toISOString().slice(0, 7); // Default current month YYYY-MM
 
-      // Get all enrolled students in this class and section
-      const enrolledStudents = await StudentProfile.find({
-        class: classId,
-        section,
-      })
-        .populate('user', 'name userId avatar email phone')
-        .sort({ rollNumber: 1 });
-
-      // Fetch all attendance documents in this month for this class & section
-      const monthRecords = await Attendance.find({
-        class: classId,
-        section,
-        date: { $regex: new RegExp(`^${monthPrefix}`) },
-      }).sort({ date: 1 });
+      // Fetch enrolled students and month attendance records in parallel
+      const [enrolledStudents, monthRecords] = await Promise.all([
+        StudentProfile.find({ class: classId, section })
+          .populate('user', 'name userId avatar email phone')
+          .sort({ rollNumber: 1 })
+          .lean(),
+        Attendance.find({
+          class: classId,
+          section,
+          date: { $regex: new RegExp(`^${monthPrefix}`) },
+        })
+          .select('date records')
+          .sort({ date: 1 })
+          .lean(),
+      ]);
 
       const uniqueDates = Array.from(new Set(monthRecords.map((m) => m.date))).sort();
       const totalWorkingSessions = uniqueDates.length;
@@ -115,7 +116,8 @@ export async function GET(req: NextRequest) {
       const allAttendance = await Attendance.find(studentFilter)
         .populate('class', 'name grade')
         .populate('recordedBy', 'name role')
-        .sort({ date: -1 });
+        .sort({ date: -1 })
+        .lean();
 
       const studentHistory = allAttendance.map((att) => {
         const studentRecord = att.records.find((r: any) => r.student?.toString() === auth.user!.id);

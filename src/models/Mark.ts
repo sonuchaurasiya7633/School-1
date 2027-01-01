@@ -65,6 +65,7 @@ const MarkSchema = new Schema<IMarkDocument>(
 
 MarkSchema.index({ exam: 1, student: 1, subject: 1 }, { unique: true });
 MarkSchema.index({ exam: 1, class: 1, section: 1, subject: 1 });
+MarkSchema.index({ student: 1, status: 1, createdAt: -1 });
 MarkSchema.index({ status: 1 });
 
 const Mark: Model<IMarkDocument> =

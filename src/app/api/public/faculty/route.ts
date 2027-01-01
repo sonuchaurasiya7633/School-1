@@ -11,10 +11,11 @@ export async function GET() {
   try {
     await connectToDatabase();
 
-    let list = await Faculty.find({ isActive: true })
+    let list: any[] = await Faculty.find({ isActive: true })
       .populate('assignedClasses.class', 'name grade sections')
       .populate('assignedClasses.subject', 'name code')
-      .sort({ order: 1, createdAt: 1 });
+      .sort({ order: 1, createdAt: 1 })
+      .lean();
 
     // Auto-seed if database collection is empty
     if (list.length === 0) {
@@ -29,10 +30,17 @@ export async function GET() {
       }));
 
       await Faculty.insertMany(initialDocs);
-      list = await Faculty.find({ isActive: true }).sort({ order: 1, createdAt: 1 });
+      list = await Faculty.find({ isActive: true }).sort({ order: 1, createdAt: 1 }).lean();
     }
 
-    return NextResponse.json({ success: true, faculty: list });
+    return NextResponse.json(
+      { success: true, faculty: list },
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=600',
+        },
+      }
+    );
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err.message }, { status: 500 });
   }

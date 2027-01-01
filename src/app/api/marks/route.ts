@@ -46,7 +46,8 @@ export async function GET(req: NextRequest) {
       .populate('student', 'name userId')
       .populate('enteredBy', 'name role')
       .populate('reviewedBy', 'name role')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
 
     // Extra safety for students: Filter out any marks whose exam is not published
     let filteredMarks = marks;

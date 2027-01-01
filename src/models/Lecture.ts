@@ -29,4 +29,7 @@ const LectureSchema = new Schema<ILecture>(
   { timestamps: true }
 );
 
+LectureSchema.index({ class: 1, createdAt: -1 });
+LectureSchema.index({ teacher: 1, createdAt: -1 });
+
 export default mongoose.models.Lecture || mongoose.model<ILecture>('Lecture', LectureSchema);

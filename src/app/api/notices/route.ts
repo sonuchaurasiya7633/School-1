@@ -24,7 +24,8 @@ export async function GET(req: NextRequest) {
     const notices = await Notice.find(filter)
       .populate('author', 'name role')
       .populate('class', 'name grade')
-      .sort({ isPinned: -1, createdAt: -1 });
+      .sort({ isPinned: -1, createdAt: -1 })
+      .lean();
 
     return NextResponse.json({ success: true, notices });
   } catch (err: any) {

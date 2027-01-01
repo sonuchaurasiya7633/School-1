@@ -25,7 +25,9 @@ export async function GET(req: NextRequest) {
 
     // If Student: lookup student's registered class and section
     if (auth.user.role === 'student') {
-      const studentProfile = await StudentProfile.findOne({ user: auth.user.id });
+      const studentProfile = await StudentProfile.findOne({ user: auth.user.id })
+        .select('class section')
+        .lean();
       if (studentProfile) {
         classId = studentProfile.class.toString();
         section = studentProfile.section;
@@ -37,24 +39,23 @@ export async function GET(req: NextRequest) {
     if (section) filter.section = section;
     if (day) filter.day = day;
 
-    const timetables = await Timetable.find(filter)
-      .populate('class', 'name grade')
-      .populate('periods.subject', 'name code type')
-      .populate('periods.teacher', 'name email userId')
-      .sort({ day: 1 });
-
-    // If Teacher: provide compiled teacher timetable
-    let teacherSchedule: any[] = [];
     const targetTeacherUserId = auth.user.role === 'teacher' ? auth.user.id : teacherId;
 
-    if (targetTeacherUserId) {
-      teacherSchedule = await Timetable.find({
-        'periods.teacher': targetTeacherUserId,
-      })
+    const [timetables, teacherSchedule] = await Promise.all([
+      Timetable.find(filter)
         .populate('class', 'name grade')
         .populate('periods.subject', 'name code type')
-        .populate('periods.teacher', 'name email userId');
-    }
+        .populate('periods.teacher', 'name email userId')
+        .sort({ day: 1 })
+        .lean(),
+      targetTeacherUserId
+        ? Timetable.find({ 'periods.teacher': targetTeacherUserId })
+            .populate('class', 'name grade')
+            .populate('periods.subject', 'name code type')
+            .populate('periods.teacher', 'name email userId')
+            .lean()
+        : Promise.resolve([]),
+    ]);
 
     return NextResponse.json({
       success: true,

@@ -43,6 +43,9 @@ const FeeSchema = new Schema<IFeeDocument>(
   { timestamps: true }
 );
 
+FeeSchema.index({ student: 1, createdAt: -1 });
+FeeSchema.index({ class: 1, status: 1 });
+
 const Fee: Model<IFeeDocument> = mongoose.models.Fee || mongoose.model<IFeeDocument>('Fee', FeeSchema);
 
 export default Fee;
