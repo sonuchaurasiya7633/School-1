@@ -1,5 +1,5 @@
 /* Success Point School — Official Website, Teacher & Student Portal Service Worker */
-const SW_VERSION = 'v2';
+const SW_VERSION = 'v3';
 const STATIC_CACHE = `sps-pwa-static-${SW_VERSION}`;
 const ASSET_CACHE = `sps-pwa-assets-${SW_VERSION}`;
 

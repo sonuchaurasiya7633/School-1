@@ -110,9 +110,9 @@ export const PortalPWAUI: React.FC = () => {
 
   const showInstallBanner = !isInstalled && !bannerDismissed && readyToShowBanner;
 
-  // On public pages, leave space for floating WhatsApp/Call buttons on bottom-right by placing bottom-left on desktop
+  // Keep install banner cleanly above mobile bottom navigation bar
   const bannerPositionClass = isSchool
-    ? 'fixed bottom-4 left-3 right-20 md:right-auto md:left-5 md:bottom-5 z-[60] max-w-sm md:w-[400px]'
+    ? 'fixed bottom-24 left-3 right-16 md:right-auto md:left-5 md:bottom-5 z-[60] max-w-sm md:w-[400px]'
     : 'fixed bottom-24 md:bottom-5 right-3 left-3 md:left-auto md:right-5 z-[60] max-w-sm md:w-[400px] mx-auto md:mx-0';
 
   return (

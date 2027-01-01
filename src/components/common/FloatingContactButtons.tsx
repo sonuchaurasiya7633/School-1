@@ -30,7 +30,7 @@ export default function FloatingContactButtons({
 
   return (
     <div
-      className="fixed bottom-6 right-4 sm:bottom-8 sm:right-7 z-50 flex flex-col items-center gap-3.5 select-none"
+      className="fixed bottom-24 right-3.5 md:bottom-8 md:right-7 z-40 flex flex-col items-center gap-3 select-none"
       aria-label="Direct Communication Actions"
     >
       {/* WHATSAPP ACTION BUTTON */}
@@ -53,7 +53,7 @@ export default function FloatingContactButtons({
           rel="noopener noreferrer"
           onMouseEnter={() => setHoveredBtn('whatsapp')}
           onMouseLeave={() => setHoveredBtn(null)}
-          className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[#25D366] text-white flex items-center justify-center shadow-2xl hover:shadow-emerald-500/50 hover:scale-110 active:scale-95 transition-all duration-200 relative group overflow-hidden border-2 border-white/80 shrink-0"
+          className="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-[#25D366] text-white flex items-center justify-center shadow-2xl hover:shadow-emerald-500/50 hover:scale-110 active:scale-95 transition-all duration-200 relative group overflow-hidden border-2 border-white/80 shrink-0"
           title="Chat with Success Point School on WhatsApp"
         >
           {/* Subtle pulse ring */}
@@ -88,7 +88,7 @@ export default function FloatingContactButtons({
           href={`tel:${cleanPhone}`}
           onMouseEnter={() => setHoveredBtn('call')}
           onMouseLeave={() => setHoveredBtn(null)}
-          className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white dark:bg-stone-900 text-[#214F39] dark:text-emerald-400 border-2 border-[#214F39] sm:border-[#E8B4A8] flex items-center justify-center shadow-2xl hover:scale-110 active:scale-95 transition-all duration-200 relative group overflow-hidden shrink-0"
+          className="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-white dark:bg-stone-900 text-[#214F39] dark:text-emerald-400 border-2 border-[#214F39] sm:border-[#E8B4A8] flex items-center justify-center shadow-2xl hover:scale-110 active:scale-95 transition-all duration-200 relative group overflow-hidden shrink-0"
           title={`Call Success Point School: ${phone}`}
         >
           {/* Subtle pulse ring */}

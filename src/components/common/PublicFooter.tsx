@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { IFooterSettings, DEFAULT_FOOTER_SETTINGS } from '@/types/footer';
 import FloatingContactButtons from '@/components/common/FloatingContactButtons';
+import PublicMobileBottomNav from '@/components/common/PublicMobileBottomNav';
 
 interface PublicFooterProps {
   initialData?: IFooterSettings;
@@ -78,7 +79,8 @@ export default function PublicFooter({ initialData, previewMode = false }: Publi
   };
 
   return (
-    <footer className="w-full bg-gradient-to-b from-[#214F39] via-[#1b4331] to-[#143426] text-white pt-14 pb-8 border-t border-emerald-950/80 shadow-2xl relative overflow-hidden select-none">
+    <>
+    <footer className="w-full bg-gradient-to-b from-[#214F39] via-[#1b4331] to-[#143426] text-white pt-14 pb-28 md:pb-8 border-t border-emerald-950/80 shadow-2xl relative overflow-hidden select-none">
       {/* Decorative ambient subtle light in background */}
       <div className="absolute top-0 right-1/4 w-96 h-96 bg-emerald-400/5 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-0 left-10 w-80 h-80 bg-teal-300/5 rounded-full blur-3xl pointer-events-none" />
@@ -403,13 +405,17 @@ export default function PublicFooter({ initialData, previewMode = false }: Publi
           )}
         </div>
       </div>
+    </footer>
 
-      {!previewMode && (
+    {!previewMode && (
+      <>
         <FloatingContactButtons
           phone={footerData.campusInfo?.phonePrimary || '+918051217686'}
           whatsappNumber={footerData.campusInfo?.phonePrimary || '918051217686'}
         />
-      )}
-    </footer>
+        <PublicMobileBottomNav />
+      </>
+    )}
+    </>
   );
 }

@@ -134,7 +134,8 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
         };
 
   return (
-    <div className="flex h-screen bg-gradient-to-br from-[#faf8f5] via-[#f1f5f9] to-[#f5f3ff] font-sans antialiased text-slate-800 overflow-hidden relative selection:bg-emerald-600 selection:text-white">
+    <>
+      <div className="flex h-screen bg-gradient-to-br from-[#faf8f5] via-[#f1f5f9] to-[#f5f3ff] font-sans antialiased text-slate-800 overflow-hidden relative selection:bg-emerald-600 selection:text-white">
       {/* Ambient background soft glowing orbs (like in reference images) */}
       <div className="pointer-events-none fixed -top-32 -right-32 w-96 h-96 bg-purple-200/35 rounded-full blur-3xl opacity-70" />
       <div className="pointer-events-none fixed top-1/3 -left-32 w-80 h-80 bg-emerald-200/30 rounded-full blur-3xl opacity-60" />
@@ -147,7 +148,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
 
       {/* Mobile Drawer with Backdrop */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 flex md:hidden" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-[60] flex md:hidden" role="dialog" aria-modal="true">
           <div
             className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm transition-opacity duration-300"
             onClick={() => setMobileMenuOpen(false)}
@@ -169,98 +170,101 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
         <main className="flex-1 overflow-y-auto p-3.5 sm:p-6 lg:p-8 scroll-smooth pb-28 md:pb-8">
           <div className="max-w-7xl mx-auto space-y-6">{children}</div>
         </main>
-
-        {/* Native Mobile Bottom Navigation Bar with Elevated Center Action Button */}
-        <div className="md:hidden fixed bottom-0 inset-x-0 z-40 select-none">
-          <nav
-            aria-label="Mobile Primary Navigation"
-            className="bg-white border-t border-slate-200/80 shadow-[0_-8px_28px_rgba(15,23,42,0.09)] px-1.5 pt-1.5 pb-2"
-          >
-            <div className="grid grid-cols-5 items-end max-w-lg mx-auto">
-              {mobileNavItems.map((item) => {
-                const Icon = item.icon;
-                const isActive = item.href ? pathname === item.href : false;
-
-                if (item.isCenter && item.href) {
-                  return (
-                    <Link
-                      key={item.name}
-                      href={item.href}
-                      className="flex flex-col items-center justify-end -mt-7 group"
-                    >
-                      <span
-                        className={`relative w-14 h-14 rounded-full flex items-center justify-center text-white ring-[5px] ring-white transition-transform duration-200 active:scale-95 ${navAccent.fabBg} ${navAccent.fabShadow} ${
-                          isActive ? 'scale-105' : 'group-hover:scale-105'
-                        }`}
-                      >
-                        <Icon className="w-6 h-6 text-white" strokeWidth={2.2} />
-                      </span>
-                      <span
-                        className={`text-[11px] mt-1 tracking-tight leading-none ${
-                          isActive
-                            ? `font-extrabold ${navAccent.activeText}`
-                            : 'font-bold text-slate-600'
-                        }`}
-                      >
-                        {item.name}
-                      </span>
-                    </Link>
-                  );
-                }
-
-                if (item.isMenuTrigger) {
-                  return (
-                    <button
-                      key={item.name}
-                      type="button"
-                      onClick={() => setMobileMenuOpen(true)}
-                      aria-label="Open full navigation menu"
-                      className="flex flex-col items-center justify-center pt-1.5 pb-0.5 text-slate-500 hover:text-slate-900 transition-colors active:scale-95"
-                    >
-                      <span className="h-[3px] w-7 rounded-full mb-1.5 bg-transparent" />
-                      <Icon className="w-5 h-5" strokeWidth={1.9} />
-                      <span className="text-[11px] font-semibold mt-1 tracking-tight leading-none">
-                        {item.name}
-                      </span>
-                    </button>
-                  );
-                }
-
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href!}
-                    className={`flex flex-col items-center justify-center pt-1 pb-0.5 transition-colors active:scale-95 ${
-                      isActive ? navAccent.activeText : 'text-slate-500 hover:text-slate-800'
-                    }`}
-                  >
-                    <span
-                      className={`h-[3px] w-7 rounded-full mb-1.5 transition-all duration-200 ${
-                        isActive ? navAccent.indicatorBg : 'bg-transparent'
-                      }`}
-                    />
-                    <Icon className="w-5 h-5" strokeWidth={isActive ? 2.4 : 1.8} />
-                    <span
-                      className={`text-[11px] mt-1 tracking-tight leading-none ${
-                        isActive ? 'font-extrabold' : 'font-semibold'
-                      }`}
-                    >
-                      {item.name}
-                    </span>
-                  </Link>
-                );
-              })}
-            </div>
-          </nav>
-
-          {/* Branded Native Bottom Safe-Area Accent Strip */}
-          <div
-            className={`w-full ${navAccent.bottomStrip}`}
-            style={{ height: 'max(6px, env(safe-area-inset-bottom))' }}
-          />
-        </div>
       </div>
     </div>
+
+    {/* Native Mobile Bottom Navigation Bar (Outside overflow-hidden so elevated center circle is never clipped) */}
+    <div className="md:hidden fixed bottom-0 inset-x-0 z-50 select-none">
+      <nav
+        aria-label="Mobile Primary Navigation"
+        className="bg-white dark:bg-[#101914] border-t border-slate-200/80 dark:border-emerald-900/60 shadow-[0_-8px_28px_rgba(15,23,42,0.10)] px-1.5 pt-1.5 pb-2"
+      >
+        <div className="grid grid-cols-5 items-end max-w-lg mx-auto">
+          {mobileNavItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = item.href ? pathname === item.href : false;
+
+            if (item.isCenter && item.href) {
+              return (
+                <Link
+                  key={item.name}
+                  href={item.href}
+                  className="flex flex-col items-center justify-end -mt-7 group"
+                >
+                  <span
+                    className={`relative w-14 h-14 rounded-full flex items-center justify-center text-white ring-[5px] ring-white dark:ring-[#101914] transition-transform duration-200 active:scale-95 ${navAccent.fabBg} ${navAccent.fabShadow} ${
+                      isActive ? 'scale-105' : 'group-hover:scale-105'
+                    }`}
+                  >
+                    <Icon className="w-6 h-6 text-white" strokeWidth={2.2} />
+                  </span>
+                  <span
+                    className={`text-[11px] mt-1 tracking-tight leading-none ${
+                      isActive
+                        ? `font-extrabold ${navAccent.activeText} dark:text-emerald-400`
+                        : 'font-bold text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {item.name}
+                  </span>
+                </Link>
+              );
+            }
+
+            if (item.isMenuTrigger) {
+              return (
+                <button
+                  key={item.name}
+                  type="button"
+                  onClick={() => setMobileMenuOpen(true)}
+                  aria-label="Open full navigation menu"
+                  className="flex flex-col items-center justify-center pt-1.5 pb-0.5 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors active:scale-95"
+                >
+                  <span className="h-[3px] w-7 rounded-full mb-1.5 bg-transparent" />
+                  <Icon className="w-5 h-5" strokeWidth={1.9} />
+                  <span className="text-[11px] font-semibold mt-1 tracking-tight leading-none">
+                    {item.name}
+                  </span>
+                </button>
+              );
+            }
+
+            return (
+              <Link
+                key={item.href}
+                href={item.href!}
+                className={`flex flex-col items-center justify-center pt-1 pb-0.5 transition-colors active:scale-95 ${
+                  isActive
+                    ? `${navAccent.activeText} dark:text-emerald-400`
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
+                }`}
+              >
+                <span
+                  className={`h-[3px] w-7 rounded-full mb-1.5 transition-all duration-200 ${
+                    isActive ? navAccent.indicatorBg : 'bg-transparent'
+                  }`}
+                />
+                <Icon className="w-5 h-5" strokeWidth={isActive ? 2.4 : 1.8} />
+                <span
+                  className={`text-[11px] mt-1 tracking-tight leading-none ${
+                    isActive ? 'font-extrabold' : 'font-semibold'
+                  }`}
+                >
+                  {item.name}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Branded Native Bottom Safe-Area Accent Strip */}
+      <div
+        className={`w-full ${navAccent.bottomStrip}`}
+        style={{ height: 'max(6px, env(safe-area-inset-bottom))' }}
+      />
+    </div>
+    </>
   );
 };
 
