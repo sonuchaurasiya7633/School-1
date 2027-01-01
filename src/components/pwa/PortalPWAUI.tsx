@@ -13,44 +13,54 @@ import {
   PlusSquare,
   CheckCircle2,
   Smartphone,
+  MoreVertical,
+  MonitorDown,
 } from 'lucide-react';
 
-const DISMISS_DURATION_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const DISMISS_DURATION_MS = 3 * 24 * 60 * 60 * 1000; // 3 days
 
 export const PortalPWAUI: React.FC = () => {
   const {
     portal,
     isInstalled,
     canInstall,
-    isIOS,
+    platform,
     isOnline,
     justCameOnline,
     updateAvailable,
-    showIOSGuide,
-    setShowIOSGuide,
+    showInstallGuide,
+    setShowInstallGuide,
     promptInstall,
     applyUpdate,
   } = usePWA();
 
+  const [readyToShowBanner, setReadyToShowBanner] = useState(false);
   const [bannerDismissed, setBannerDismissed] = useState(true);
   const [installing, setInstalling] = useState(false);
 
-  const dismissKey = portal ? `sps_pwa_banner_dismissed_${portal}` : 'sps_pwa_banner_dismissed';
+  const dismissKey = portal ? `sps_pwa_banner_v2_dismissed_${portal}` : 'sps_pwa_banner_v2_dismissed';
 
   useEffect(() => {
     if (typeof window === 'undefined' || !portal) return;
+
+    let dismissed = false;
     try {
       const raw = localStorage.getItem(dismissKey);
       if (raw) {
         const ts = parseInt(raw, 10);
         if (!Number.isNaN(ts) && Date.now() - ts < DISMISS_DURATION_MS) {
-          setBannerDismissed(true);
-          return;
+          dismissed = true;
         }
       }
-      setBannerDismissed(false);
-    } catch {
-      setBannerDismissed(false);
+    } catch {}
+
+    setBannerDismissed(dismissed);
+
+    if (!dismissed) {
+      const timer = setTimeout(() => {
+        setReadyToShowBanner(true);
+      }, 900);
+      return () => clearTimeout(timer);
     }
   }, [dismissKey, portal]);
 
@@ -59,8 +69,8 @@ export const PortalPWAUI: React.FC = () => {
   const isTeacher = portal === 'teacher';
   const appTitle = isTeacher ? 'SPS Teacher App' : 'SPS Student App';
   const appSubtitle = isTeacher
-    ? 'Quick attendance, homework & marks access from Home Screen'
-    : 'Instant homework, lectures, attendance & results on your phone';
+    ? 'Install on your device for 1-tap attendance, homework & marks'
+    : 'Install on your phone for instant homework, lectures & results';
   const appIcon = isTeacher
     ? '/icons/teacher/icon-192x192.png'
     : '/icons/student/icon-192x192.png';
@@ -84,7 +94,8 @@ export const PortalPWAUI: React.FC = () => {
     }
   };
 
-  const showInstallBanner = !isInstalled && !bannerDismissed && (canInstall || isIOS);
+  // Always show install popup on 1st visit if not already running as installed standalone app
+  const showInstallBanner = !isInstalled && !bannerDismissed && readyToShowBanner;
 
   return (
     <>
@@ -143,18 +154,24 @@ export const PortalPWAUI: React.FC = () => {
         </div>
       )}
 
-      {/* 3. Floating Install App Banner (Sits above mobile bottom dock, never overlaps) */}
+      {/* 3. First-Visit Floating Install App Popup Banner */}
       {showInstallBanner && (
-        <div className="fixed bottom-20 md:bottom-5 right-3 left-3 md:left-auto md:right-5 z-[60] max-w-sm md:w-96 mx-auto md:mx-0">
+        <div className="fixed bottom-20 md:bottom-5 right-3 left-3 md:left-auto md:right-5 z-[60] max-w-sm md:w-[400px] mx-auto md:mx-0">
           <div
-            className={`rounded-3xl p-3.5 shadow-[0_20px_50px_rgba(0,0,0,0.22)] border backdrop-blur-2xl flex items-center gap-3 ${
+            className={`rounded-3xl p-4 shadow-[0_24px_60px_rgba(0,0,0,0.32)] border backdrop-blur-2xl flex items-center gap-3.5 ${
               isTeacher
-                ? 'bg-slate-950/95 border-blue-500/30 text-white'
-                : 'bg-slate-950/95 border-emerald-500/30 text-white'
+                ? 'bg-slate-950/95 border-blue-500/40 text-white'
+                : 'bg-slate-950/95 border-emerald-500/40 text-white'
             }`}
           >
-            <div className="relative w-12 h-12 rounded-2xl overflow-hidden shrink-0 shadow-md ring-2 ring-white/15">
-              <Image src={appIcon} alt={appTitle} width={48} height={48} className="w-full h-full object-cover" />
+            <div className="relative w-12 h-12 rounded-2xl overflow-hidden shrink-0 shadow-md ring-2 ring-white/20">
+              <Image
+                src={appIcon}
+                alt={appTitle}
+                width={48}
+                height={48}
+                className="w-full h-full object-cover"
+              />
             </div>
 
             <div className="flex-1 min-w-0">
@@ -163,16 +180,16 @@ export const PortalPWAUI: React.FC = () => {
                   Install {appTitle}
                 </span>
                 <span
-                  className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full ${
+                  className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full shrink-0 ${
                     isTeacher
                       ? 'bg-blue-500/20 text-blue-300'
                       : 'bg-emerald-500/20 text-emerald-300'
                   }`}
                 >
-                  App
+                  Free App
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400 leading-snug mt-0.5 line-clamp-2">
+              <p className="text-[11px] text-slate-300 leading-snug mt-0.5 line-clamp-2">
                 {appSubtitle}
               </p>
             </div>
@@ -182,7 +199,7 @@ export const PortalPWAUI: React.FC = () => {
                 type="button"
                 disabled={installing}
                 onClick={handleInstallClick}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold text-white shadow-md transition active:scale-95 disabled:opacity-60 ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-extrabold text-white shadow-lg transition active:scale-95 disabled:opacity-60 ${
                   isTeacher
                     ? 'bg-blue-600 hover:bg-blue-500'
                     : 'bg-emerald-600 hover:bg-emerald-500'
@@ -204,14 +221,14 @@ export const PortalPWAUI: React.FC = () => {
         </div>
       )}
 
-      {/* 4. iOS Safari Add-to-Home-Screen Instruction Modal */}
-      {showIOSGuide && (
+      {/* 4. Universal Device-Aware Install Guide Modal (iOS Safari, Android, Desktop) */}
+      {showInstallGuide && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={`Install ${appTitle} on iPhone or iPad`}
+          aria-label={`How to install ${appTitle}`}
           className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm"
-          onClick={() => setShowIOSGuide(false)}
+          onClick={() => setShowInstallGuide(false)}
         >
           <div
             className="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl border border-slate-200 text-slate-900"
@@ -220,18 +237,28 @@ export const PortalPWAUI: React.FC = () => {
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div className="w-12 h-12 rounded-2xl overflow-hidden shadow-md shrink-0">
-                  <Image src={appIcon} alt={appTitle} width={48} height={48} className="w-full h-full object-cover" />
+                  <Image
+                    src={appIcon}
+                    alt={appTitle}
+                    width={48}
+                    height={48}
+                    className="w-full h-full object-cover"
+                  />
                 </div>
                 <div>
                   <h3 className="text-base font-black text-slate-900">Install {appTitle}</h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Add to your iPhone / iPad Home Screen
+                    {platform === 'ios-safari' || platform === 'ios-other'
+                      ? 'Add to your iPhone / iPad Home Screen'
+                      : platform === 'android'
+                      ? 'Add to your Android Home Screen in 2 taps'
+                      : 'Install as a Desktop App on your PC / Mac'}
                   </p>
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => setShowIOSGuide(false)}
+                onClick={() => setShowInstallGuide(false)}
                 aria-label="Close instructions"
                 className="p-1.5 rounded-xl text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition"
               >
@@ -239,51 +266,156 @@ export const PortalPWAUI: React.FC = () => {
               </button>
             </div>
 
-            <ol className="mt-5 space-y-3">
-              <li className="flex items-start gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
-                <span className="w-7 h-7 rounded-xl bg-blue-600 text-white text-xs font-black flex items-center justify-center shrink-0">
-                  1
-                </span>
-                <div className="text-xs text-slate-700 leading-relaxed">
-                  Tap the{' '}
-                  <span className="inline-flex items-center gap-1 font-bold text-slate-900 px-1.5 py-0.5 rounded bg-white border border-slate-200">
-                    <Share className="w-3.5 h-3.5 text-blue-600" />
-                    Share
-                  </span>{' '}
-                  button at the bottom of Safari.
-                </div>
-              </li>
-              <li className="flex items-start gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
-                <span className="w-7 h-7 rounded-xl bg-blue-600 text-white text-xs font-black flex items-center justify-center shrink-0">
-                  2
-                </span>
-                <div className="text-xs text-slate-700 leading-relaxed">
-                  Scroll down and tap{' '}
-                  <span className="inline-flex items-center gap-1 font-bold text-slate-900 px-1.5 py-0.5 rounded bg-white border border-slate-200">
-                    <PlusSquare className="w-3.5 h-3.5 text-slate-800" />
-                    Add to Home Screen
+            {/* If native install became ready while modal is open, offer direct 1-tap button */}
+            {canInstall && (
+              <button
+                type="button"
+                onClick={handleInstallClick}
+                className={`mt-4 w-full py-3 rounded-2xl text-xs font-extrabold text-white shadow-md transition active:scale-95 flex items-center justify-center gap-2 ${
+                  isTeacher
+                    ? 'bg-blue-600 hover:bg-blue-700'
+                    : 'bg-emerald-600 hover:bg-emerald-700'
+                }`}
+              >
+                <Download className="w-4 h-4" />
+                <span>Install Now (1-Tap)</span>
+              </button>
+            )}
+
+            {/* Platform-specific 2–3 step instructions */}
+            {platform === 'ios-safari' || platform === 'ios-other' ? (
+              <ol className="mt-5 space-y-3">
+                {platform === 'ios-other' && (
+                  <li className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-medium">
+                    For the best experience on iPhone/iPad, open this page in <strong>Safari</strong> browser.
+                  </li>
+                )}
+                <li className="flex items-start gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+                  <span className="w-7 h-7 rounded-xl bg-blue-600 text-white text-xs font-black flex items-center justify-center shrink-0">
+                    1
                   </span>
-                  .
-                </div>
-              </li>
-              <li className="flex items-start gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
-                <span className="w-7 h-7 rounded-xl bg-emerald-600 text-white text-xs font-black flex items-center justify-center shrink-0">
-                  3
-                </span>
-                <div className="text-xs text-slate-700 leading-relaxed">
-                  Tap{' '}
-                  <span className="inline-flex items-center gap-1 font-bold text-emerald-700">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    Add
-                  </span>{' '}
-                  in the top-right corner to launch it like a native app!
-                </div>
-              </li>
-            </ol>
+                  <div className="text-xs text-slate-700 leading-relaxed">
+                    Tap the{' '}
+                    <span className="inline-flex items-center gap-1 font-bold text-slate-900 px-1.5 py-0.5 rounded bg-white border border-slate-200">
+                      <Share className="w-3.5 h-3.5 text-blue-600" />
+                      Share
+                    </span>{' '}
+                    button in your browser bar.
+                  </div>
+                </li>
+                <li className="flex items-start gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+                  <span className="w-7 h-7 rounded-xl bg-blue-600 text-white text-xs font-black flex items-center justify-center shrink-0">
+                    2
+                  </span>
+                  <div className="text-xs text-slate-700 leading-relaxed">
+                    Scroll down and tap{' '}
+                    <span className="inline-flex items-center gap-1 font-bold text-slate-900 px-1.5 py-0.5 rounded bg-white border border-slate-200">
+                      <PlusSquare className="w-3.5 h-3.5 text-slate-800" />
+                      Add to Home Screen
+                    </span>
+                    .
+                  </div>
+                </li>
+                <li className="flex items-start gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+                  <span className="w-7 h-7 rounded-xl bg-emerald-600 text-white text-xs font-black flex items-center justify-center shrink-0">
+                    3
+                  </span>
+                  <div className="text-xs text-slate-700 leading-relaxed">
+                    Tap{' '}
+                    <span className="inline-flex items-center gap-1 font-bold text-emerald-700">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Add
+                    </span>{' '}
+                    in the top-right corner to install the app icon!
+                  </div>
+                </li>
+              </ol>
+            ) : platform === 'android' ? (
+              <ol className="mt-5 space-y-3">
+                <li className="flex items-start gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+                  <span className="w-7 h-7 rounded-xl bg-emerald-600 text-white text-xs font-black flex items-center justify-center shrink-0">
+                    1
+                  </span>
+                  <div className="text-xs text-slate-700 leading-relaxed">
+                    Tap the{' '}
+                    <span className="inline-flex items-center gap-1 font-bold text-slate-900 px-1.5 py-0.5 rounded bg-white border border-slate-200">
+                      <MoreVertical className="w-3.5 h-3.5 text-slate-800" />
+                      Menu (⋮)
+                    </span>{' '}
+                    button in the top-right corner of Chrome.
+                  </div>
+                </li>
+                <li className="flex items-start gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+                  <span className="w-7 h-7 rounded-xl bg-emerald-600 text-white text-xs font-black flex items-center justify-center shrink-0">
+                    2
+                  </span>
+                  <div className="text-xs text-slate-700 leading-relaxed">
+                    Tap{' '}
+                    <span className="font-bold text-slate-900 px-1.5 py-0.5 rounded bg-white border border-slate-200">
+                      Install app
+                    </span>{' '}
+                    or{' '}
+                    <span className="font-bold text-slate-900 px-1.5 py-0.5 rounded bg-white border border-slate-200">
+                      Add to Home screen
+                    </span>
+                    .
+                  </div>
+                </li>
+                <li className="flex items-start gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+                  <span className="w-7 h-7 rounded-xl bg-emerald-600 text-white text-xs font-black flex items-center justify-center shrink-0">
+                    3
+                  </span>
+                  <div className="text-xs text-slate-700 leading-relaxed">
+                    Confirm{' '}
+                    <span className="inline-flex items-center gap-1 font-bold text-emerald-700">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Install
+                    </span>{' '}
+                    — the {appTitle} icon will appear on your Home Screen!
+                  </div>
+                </li>
+              </ol>
+            ) : (
+              <ol className="mt-5 space-y-3">
+                <li className="flex items-start gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+                  <span className="w-7 h-7 rounded-xl bg-emerald-600 text-white text-xs font-black flex items-center justify-center shrink-0">
+                    1
+                  </span>
+                  <div className="text-xs text-slate-700 leading-relaxed">
+                    Look at the right side of your browser&apos;s address bar for the{' '}
+                    <span className="inline-flex items-center gap-1 font-bold text-slate-900 px-1.5 py-0.5 rounded bg-white border border-slate-200">
+                      <MonitorDown className="w-3.5 h-3.5 text-emerald-600" />
+                      Install App
+                    </span>{' '}
+                    icon.
+                  </div>
+                </li>
+                <li className="flex items-start gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+                  <span className="w-7 h-7 rounded-xl bg-emerald-600 text-white text-xs font-black flex items-center justify-center shrink-0">
+                    2
+                  </span>
+                  <div className="text-xs text-slate-700 leading-relaxed">
+                    Or open browser menu (<strong>⋮</strong>) →{' '}
+                    <span className="font-bold text-slate-900">
+                      Cast, save, and share → Install page as app
+                    </span>{' '}
+                    (Chrome / Edge).
+                  </div>
+                </li>
+                <li className="flex items-start gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+                  <span className="w-7 h-7 rounded-xl bg-slate-700 text-white text-xs font-black flex items-center justify-center shrink-0">
+                    i
+                  </span>
+                  <div className="text-[11px] text-slate-600 leading-relaxed">
+                    Note: Incognito/Private windows disable 1-tap PWA install — use a normal browser window for direct installation.
+                  </div>
+                </li>
+              </ol>
+            )}
 
             <button
               type="button"
-              onClick={() => setShowIOSGuide(false)}
+              onClick={() => setShowInstallGuide(false)}
               className={`mt-5 w-full py-3 rounded-2xl text-xs font-extrabold text-white transition active:scale-95 flex items-center justify-center gap-2 ${
                 isTeacher
                   ? 'bg-[#0F2942] hover:bg-slate-800'

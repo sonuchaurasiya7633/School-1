@@ -98,6 +98,26 @@ export default function RootLayout({
     <html lang="en">
       <head>
         <SchoolJsonLd />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function(){
+                if (typeof window === 'undefined') return;
+                window.__spsDeferredPrompt = null;
+                window.addEventListener('beforeinstallprompt', function(e) {
+                  e.preventDefault();
+                  window.__spsDeferredPrompt = e;
+                  window.dispatchEvent(new Event('sps-beforeinstallprompt'));
+                });
+                window.addEventListener('appinstalled', function() {
+                  window.__spsDeferredPrompt = null;
+                  window.__spsAppInstalled = true;
+                  window.dispatchEvent(new Event('sps-appinstalled'));
+                });
+              })();
+            `,
+          }}
+        />
       </head>
       <body>
         <AuthProvider>

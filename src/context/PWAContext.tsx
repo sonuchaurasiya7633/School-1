@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 
 export type PortalType = 'teacher' | 'student';
+export type DevicePlatform = 'ios-safari' | 'ios-other' | 'android' | 'desktop';
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
@@ -13,17 +14,25 @@ interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
 }
 
+declare global {
+  interface Window {
+    __spsDeferredPrompt?: BeforeInstallPromptEvent | null;
+    __spsAppInstalled?: boolean;
+  }
+}
+
 interface PWAContextType {
   portal: PortalType | null;
   isInstalled: boolean;
   canInstall: boolean;
   isIOS: boolean;
+  platform: DevicePlatform;
   isOnline: boolean;
   justCameOnline: boolean;
   updateAvailable: boolean;
-  showIOSGuide: boolean;
-  setShowIOSGuide: (show: boolean) => void;
-  promptInstall: () => Promise<'accepted' | 'dismissed' | 'ios' | 'unavailable'>;
+  showInstallGuide: boolean;
+  setShowInstallGuide: (show: boolean) => void;
+  promptInstall: () => Promise<'accepted' | 'dismissed' | 'guide' | 'installed'>;
   applyUpdate: () => void;
 }
 
@@ -32,12 +41,13 @@ const defaultContext: PWAContextType = {
   isInstalled: false,
   canInstall: false,
   isIOS: false,
+  platform: 'desktop',
   isOnline: true,
   justCameOnline: false,
   updateAvailable: false,
-  showIOSGuide: false,
-  setShowIOSGuide: () => {},
-  promptInstall: async () => 'unavailable',
+  showInstallGuide: false,
+  setShowInstallGuide: () => {},
+  promptInstall: async () => 'guide',
   applyUpdate: () => {},
 };
 
@@ -53,23 +63,24 @@ interface PWAProviderProps {
 export const PWAProvider: React.FC<PWAProviderProps> = ({ portal, children }) => {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(false);
-  const [isIOS, setIsIOS] = useState(false);
+  const [platform, setPlatform] = useState<DevicePlatform>('desktop');
   const [isOnline, setIsOnline] = useState(true);
   const [justCameOnline, setJustCameOnline] = useState(false);
   const [updateAvailable, setUpdateAvailable] = useState(false);
-  const [showIOSGuide, setShowIOSGuide] = useState(false);
+  const [showInstallGuide, setShowInstallGuide] = useState(false);
 
   const waitingWorkerRef = useRef<ServiceWorker | null>(null);
   const refreshingRef = useRef(false);
 
-  // 1. Detect standalone installation state & iOS Safari
+  // 1. Detect standalone installation state & device platform
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
     const checkStandalone = () => {
       const displayStandalone = window.matchMedia('(display-mode: standalone)').matches;
-      const iosStandalone = (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
-      return displayStandalone || iosStandalone;
+      const iosStandalone =
+        (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+      return displayStandalone || iosStandalone || Boolean(window.__spsAppInstalled);
     };
 
     setIsInstalled(checkStandalone());
@@ -78,15 +89,23 @@ export const PWAProvider: React.FC<PWAProviderProps> = ({ portal, children }) =>
     const isAppleTouchDevice =
       /iPad|iPhone|iPod/.test(ua) ||
       (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    const isWebKit = /WebKit/i.test(ua);
     const isNonSafariIOS = /CriOS|FxiOS|OPiOS|EdgiOS/i.test(ua);
-    setIsIOS(isAppleTouchDevice && isWebKit && !isNonSafariIOS);
+    const isAndroid = /Android/i.test(ua);
+
+    if (isAppleTouchDevice) {
+      setPlatform(isNonSafariIOS ? 'ios-other' : 'ios-safari');
+    } else if (isAndroid) {
+      setPlatform('android');
+    } else {
+      setPlatform('desktop');
+    }
 
     const mediaQuery = window.matchMedia('(display-mode: standalone)');
     const handleMediaChange = (e: MediaQueryListEvent) => {
       if (e.matches) {
         setIsInstalled(true);
         setDeferredPrompt(null);
+        setShowInstallGuide(false);
       }
     };
 
@@ -96,27 +115,46 @@ export const PWAProvider: React.FC<PWAProviderProps> = ({ portal, children }) =>
     };
   }, []);
 
-  // 2. Capture beforeinstallprompt & appinstalled events
+  // 2. Capture beforeinstallprompt (both early pre-hydration & live events)
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    const handleBeforeInstallPrompt = (e: Event) => {
+    // Pick up event if it fired BEFORE React hydrated
+    if (window.__spsDeferredPrompt) {
+      setDeferredPrompt(window.__spsDeferredPrompt);
+    }
+
+    const handleNativePrompt = (e: Event) => {
       e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
+      const promptEvent = e as BeforeInstallPromptEvent;
+      window.__spsDeferredPrompt = promptEvent;
+      setDeferredPrompt(promptEvent);
+    };
+
+    const handleEarlyCaptured = () => {
+      if (window.__spsDeferredPrompt) {
+        setDeferredPrompt(window.__spsDeferredPrompt);
+      }
     };
 
     const handleAppInstalled = () => {
+      window.__spsDeferredPrompt = null;
+      window.__spsAppInstalled = true;
       setIsInstalled(true);
       setDeferredPrompt(null);
-      setShowIOSGuide(false);
+      setShowInstallGuide(false);
     };
 
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    window.addEventListener('beforeinstallprompt', handleNativePrompt);
+    window.addEventListener('sps-beforeinstallprompt', handleEarlyCaptured);
     window.addEventListener('appinstalled', handleAppInstalled);
+    window.addEventListener('sps-appinstalled', handleAppInstalled);
 
     return () => {
-      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      window.removeEventListener('beforeinstallprompt', handleNativePrompt);
+      window.removeEventListener('sps-beforeinstallprompt', handleEarlyCaptured);
       window.removeEventListener('appinstalled', handleAppInstalled);
+      window.removeEventListener('sps-appinstalled', handleAppInstalled);
     };
   }, []);
 
@@ -149,7 +187,7 @@ export const PWAProvider: React.FC<PWAProviderProps> = ({ portal, children }) =>
     };
   }, []);
 
-  // 4. Register Service Worker for Teacher & Student PWAs
+  // 4. Register Service Worker immediately on mount for fastest 1st-visit installability
   useEffect(() => {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
 
@@ -189,19 +227,13 @@ export const PWAProvider: React.FC<PWAProviderProps> = ({ portal, children }) =>
           });
         });
 
-        // Periodically check for updates while app is open
         registration.update().catch(() => {});
       } catch (err) {
-        // Silent fail on unsupported environments (e.g., insecure HTTP non-localhost)
         console.warn('PWA Service Worker registration skipped:', err);
       }
     };
 
-    if (document.readyState === 'complete') {
-      registerSW();
-    } else {
-      window.addEventListener('load', registerSW, { once: true });
-    }
+    registerSW();
 
     return () => {
       isMounted = false;
@@ -210,31 +242,32 @@ export const PWAProvider: React.FC<PWAProviderProps> = ({ portal, children }) =>
   }, []);
 
   const promptInstall = useCallback(async (): Promise<
-    'accepted' | 'dismissed' | 'ios' | 'unavailable'
+    'accepted' | 'dismissed' | 'guide' | 'installed'
   > => {
-    if (isInstalled) return 'unavailable';
+    if (isInstalled) return 'installed';
 
-    if (deferredPrompt) {
+    const activePrompt = deferredPrompt || window.__spsDeferredPrompt || null;
+
+    if (activePrompt) {
       try {
-        await deferredPrompt.prompt();
-        const choice = await deferredPrompt.userChoice;
+        await activePrompt.prompt();
+        const choice = await activePrompt.userChoice;
         if (choice.outcome === 'accepted') {
+          window.__spsDeferredPrompt = null;
           setDeferredPrompt(null);
           return 'accepted';
         }
         return 'dismissed';
       } catch {
-        return 'unavailable';
+        setShowInstallGuide(true);
+        return 'guide';
       }
     }
 
-    if (isIOS) {
-      setShowIOSGuide(true);
-      return 'ios';
-    }
-
-    return 'unavailable';
-  }, [deferredPrompt, isInstalled, isIOS]);
+    // Fallback: always show clear device-specific install instructions (iOS, Android, Desktop)
+    setShowInstallGuide(true);
+    return 'guide';
+  }, [deferredPrompt, isInstalled]);
 
   const applyUpdate = useCallback(() => {
     const worker = waitingWorkerRef.current;
@@ -245,18 +278,21 @@ export const PWAProvider: React.FC<PWAProviderProps> = ({ portal, children }) =>
     }
   }, []);
 
+  const isIOS = (platform === 'ios-safari' || platform === 'ios-other') && !isInstalled;
+
   return (
     <PWAContext.Provider
       value={{
         portal,
         isInstalled,
         canInstall: Boolean(deferredPrompt) && !isInstalled,
-        isIOS: isIOS && !isInstalled,
+        isIOS,
+        platform,
         isOnline,
         justCameOnline,
         updateAvailable,
-        showIOSGuide,
-        setShowIOSGuide,
+        showInstallGuide,
+        setShowInstallGuide,
         promptInstall,
         applyUpdate,
       }}

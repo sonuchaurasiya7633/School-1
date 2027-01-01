@@ -10,7 +10,7 @@ interface InstallAppButtonProps {
 }
 
 export const InstallAppButton: React.FC<InstallAppButtonProps> = ({ variant, onAction }) => {
-  const { portal, isInstalled, canInstall, isIOS, promptInstall } = usePWA();
+  const { portal, isInstalled, promptInstall } = usePWA();
   const [installing, setInstalling] = useState(false);
 
   if (!portal) return null;
@@ -19,7 +19,7 @@ export const InstallAppButton: React.FC<InstallAppButtonProps> = ({ variant, onA
   const label = isTeacher ? 'Install Teacher App' : 'Install Student App';
   const shortLabel = isTeacher ? 'Teacher App' : 'Student App';
 
-  // When already running as installed PWA
+  // When already running as installed standalone PWA
   if (isInstalled) {
     if (variant === 'sidebar') {
       return (
@@ -29,11 +29,6 @@ export const InstallAppButton: React.FC<InstallAppButtonProps> = ({ variant, onA
         </div>
       );
     }
-    return null;
-  }
-
-  // Only show trigger if browser supports install prompt or iOS Safari
-  if (!canInstall && !isIOS) {
     return null;
   }
 
@@ -62,7 +57,7 @@ export const InstallAppButton: React.FC<InstallAppButtonProps> = ({ variant, onA
       >
         <Download className="w-3.5 h-3.5" />
         <span className="hidden sm:inline">{installing ? 'Installing...' : 'Install App'}</span>
-        <span className="sm:hidden">App</span>
+        <span className="sm:hidden">Install</span>
       </button>
     );
   }
@@ -94,10 +89,10 @@ export const InstallAppButton: React.FC<InstallAppButtonProps> = ({ variant, onA
       type="button"
       disabled={installing}
       onClick={handleClick}
-      className={`mt-4 w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border transition-all active:scale-[0.99] text-left ${
+      className={`mt-4 w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border transition-all active:scale-[0.99] text-left shadow-lg ${
         isTeacher
-          ? 'bg-stone-900/80 hover:bg-stone-800/90 border-blue-500/30 text-white'
-          : 'bg-slate-800/90 hover:bg-slate-800 border-emerald-500/30 text-white'
+          ? 'bg-stone-900/90 hover:bg-stone-800 border-blue-500/40 text-white'
+          : 'bg-slate-800/95 hover:bg-slate-800 border-emerald-500/40 text-white'
       }`}
     >
       <div className="flex items-center gap-3 min-w-0">
@@ -110,7 +105,7 @@ export const InstallAppButton: React.FC<InstallAppButtonProps> = ({ variant, onA
         </div>
         <div className="min-w-0">
           <p className="text-xs font-extrabold text-white truncate">{label}</p>
-          <p className="text-[11px] text-slate-400 truncate">
+          <p className="text-[11px] text-slate-300 truncate">
             Add to your Home Screen for one-tap access
           </p>
         </div>
