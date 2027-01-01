@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
+import { InstallAppButton } from '@/components/pwa/InstallAppButton';
 import { GraduationCap, Lock, Mail, AlertCircle, ArrowRight, ArrowLeft } from 'lucide-react';
 
 function StudentLoginForm() {
@@ -175,6 +176,7 @@ export default function LoginPage() {
         >
           <StudentLoginForm />
         </Suspense>
+        <InstallAppButton variant="login" />
       </div>
     </div>
   );

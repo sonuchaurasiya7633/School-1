@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
+import { InstallAppButton } from '@/components/pwa/InstallAppButton';
 import {
   Users,
   Lock,
@@ -163,6 +164,7 @@ export default function TeacherLoginPage() {
             </p>
           </div>
         </div>
+        <InstallAppButton variant="login" />
       </div>
     </div>
   );

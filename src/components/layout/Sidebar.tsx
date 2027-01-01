@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
+import { InstallAppButton } from '@/components/pwa/InstallAppButton';
 import {
   LayoutDashboard,
   Users,
@@ -159,8 +160,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
           );
         })}
 
-        {/* Quick Return to Public Website */}
-        <div className="pt-4 mt-3 border-t border-slate-800/60">
+        {/* PWA Install App Trigger (Teacher & Student Portals) */}
+        <div className="pt-4 mt-3 border-t border-slate-800/60 space-y-2">
+          <InstallAppButton variant="sidebar" onAction={onCloseMobile} />
           <Link
             href="/"
             onClick={onCloseMobile}

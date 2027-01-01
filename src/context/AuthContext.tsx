@@ -150,6 +150,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = async () => {
+    const currentRole = user?.role;
     try {
       await authFetch('/api/auth/logout', { method: 'POST' });
     } catch (err) {
@@ -159,10 +160,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         try {
           localStorage.removeItem('sps_token');
           document.cookie = 'token=; path=/; max-age=0; SameSite=Lax';
+          if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+            navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_RUNTIME_CACHE' });
+          }
         } catch (e) {}
       }
       setUser(null);
-      router.push('/login');
+      if (currentRole === 'teacher') {
+        router.push('/teacher/login');
+      } else if (currentRole === 'admin') {
+        router.push('/admin/login');
+      } else {
+        router.push('/login');
+      }
     }
   };
 

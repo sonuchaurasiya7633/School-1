@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { InstallAppButton } from '@/components/pwa/InstallAppButton';
 import { Menu, Calendar, RefreshCw, Sparkles } from 'lucide-react';
 
 interface HeaderProps {
@@ -46,6 +47,8 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle, onOpenMobileMen
 
       {/* Actions & User Badge */}
       <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+        <InstallAppButton variant="header" />
+
         {onRefresh && (
           <button
             onClick={onRefresh}

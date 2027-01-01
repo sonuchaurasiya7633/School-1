@@ -135,7 +135,10 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
         </main>
 
         {/* Floating Mobile Dock Bar (like in all 3 reference images) */}
-        <div className="md:hidden fixed bottom-3 inset-x-3 z-40 max-w-md mx-auto pointer-events-none">
+        <div
+          className="md:hidden fixed bottom-3 inset-x-3 z-40 max-w-md mx-auto pointer-events-none"
+          style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+        >
           <nav className="pointer-events-auto bg-white/90 backdrop-blur-2xl border border-white/80 shadow-[0_12px_40px_rgba(0,0,0,0.12)] rounded-full px-2.5 py-1.5 flex items-center justify-around">
             {mobileNavItems.map((item) => {
               const isActive = pathname === item.href;
