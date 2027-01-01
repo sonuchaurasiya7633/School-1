@@ -5,7 +5,10 @@
       "namespace": "android_app",
       "package_name": "online.successpointschool.www.twa",
       "sha256_cert_fingerprints": [
-        "E5:0A:76:54:07:F0:71:9C:C9:07:B3:46:34:7E:15:85:60:23:99:46:6C:A6:61:8B:1A:B3:F3:67:46:0E:8B:0C"
+        "E5:0A:76:54:07:F0:71:9C:C9:07:B3:46:34:7E:15:85:60:23:99:46:6C:A6:61:8B:1A:B3:F3:67:46:0E:8B:0C",
+        "CB:EB:49:86:3E:4D:BA:FD:F7:F4:13:23:E1:31:3D:2C:A5:8F:12:83:27:E3:23:BE:FA:BE:F8:B3:03:81:84:39",
+        "0F:4C:6C:7B:13:E0:66:5D:B2:A8:3B:1E:7D:03:6C:BC:E7:CB:8B:87:7D:CE:C9:69:A4:B4:C0:79:35:08:CF:A6",
+        "E1:0C:28:15:7C:C0:1B:B9:19:2B:B2:76:B6:63:13:C6:E3:A7:04:C6:43:18:D3:D6:F9:8C:CB:CC:E6:23:E8:C5"
       ]
     }
   }
